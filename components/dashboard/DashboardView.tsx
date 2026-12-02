@@ -26,6 +26,7 @@ import {
   websiteRates,
 } from "@/lib/analytics";
 import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
+import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
 import { formatCurrency } from "@/lib/format";
 import { expenseTotal, expensesForMonth, hasExpenseData } from "@/lib/expenses";
 import { isInPilot } from "@/lib/sales";
@@ -105,34 +106,7 @@ export function DashboardView({
               vs {lastMonth.label} · Sales {formatCurrency(thisMonth.sales)} · Web{" "}
               {formatCurrency(thisMonth.web)}
             </p>
-            <details className="mt-3 text-sm">
-              <summary className="cursor-pointer text-xs text-accent-lt hover:text-fg">
-                What&apos;s counted in {monthName} ({revenueItems.length}) ⌄
-              </summary>
-              {revenueItems.length === 0 ? (
-                <p className="mt-2 text-xs text-dim">Nothing yet this month.</p>
-              ) : (
-                <ul className="mt-2 flex flex-col">
-                  {revenueItems.map((item, i) => (
-                    <li key={`${item.project.id}-${i}`} className="border-b border-border py-1.5">
-                      <Link
-                        href={`/projects/${item.project.id}`}
-                        className="flex justify-between gap-4 hover:text-accent"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-fg">{item.project.name}</span>
-                          <span className="block text-xs text-dim">{item.source}</span>
-                        </span>
-                        <span className="tnum shrink-0 text-fg">{formatCurrency(item.amount)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-2 text-xs text-dim">
-                Click a line to open that client and fix the date or amount if it&apos;s wrong.
-              </p>
-            </details>
+            <RevenueBreakdown items={revenueItems} label={`What's counted in ${monthName}`} />
 
             <div className="mt-8">
               <MonthMoney

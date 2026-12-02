@@ -2,7 +2,8 @@ import { KanbanBoard } from "@/components/KanbanBoard";
 import { ActivePilotsList } from "@/components/ActivePilotsList";
 import { Figure, FigureRow, Panel } from "@/components/dashboard/Figure";
 import { loadCrmData } from "@/lib/data";
-import { computeFinancialSummary } from "@/lib/finance";
+import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
+import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
 import { formatCurrency } from "@/lib/format";
 import { isInPilot } from "@/lib/sales";
 import { salesHeadline } from "@/lib/analytics";
@@ -13,7 +14,8 @@ export default async function SalesPipelinePage() {
   const fin = computeFinancialSummary(salesProjects, months);
   const head = salesHeadline(salesProjects, months);
   const pilots = salesProjects.filter(isInPilot);
-  const monthName = new Date().toLocaleString("en-IE", { month: "long" });
+  const now = new Date();
+  const monthName = now.toLocaleString("en-IE", { month: "long" });
 
   return (
     <div className="flex flex-col gap-10">
@@ -25,7 +27,12 @@ export default async function SalesPipelinePage() {
       </div>
       <FigureRow cols={5}>
         <Figure label="Still to come" value={formatCurrency(fin.pipelineValue.total)} sub="Unpaid onboarding + calls owed" />
-        <Figure label={`Revenue in ${monthName}`} value={formatCurrency(fin.revenueThisMonth.total)} sub="Onboarding + calls held" />
+        <Figure
+          label={`Revenue in ${monthName}`}
+          value={formatCurrency(fin.revenueThisMonth.total)}
+          sub="Onboarding, calls held + retainers"
+          extra={<RevenueBreakdown items={revenueItemsForMonth(salesProjects, months, now.getFullYear(), now.getMonth())} />}
+        />
         <Figure label="Made so far" value={formatCurrency(head.earned)} sub={`of ${formatCurrency(head.projected)} projected`} />
         <Figure label="Outstanding" value={formatCurrency(fin.outstanding.total)} sub="Calls held, not paid yet" />
         <Figure label="Pilots running" value={pilots.length} sub={`${head.callsHeld} / ${head.guaranteed} calls held`} />

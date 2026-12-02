@@ -8,11 +8,13 @@ export function Figure({
   value,
   sub,
   href,
+  extra,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   href?: string;
+  extra?: ReactNode; // e.g. a breakdown dropdown under the figure
 }) {
   const body = (
     <>
@@ -21,6 +23,7 @@ export function Figure({
         {value}
       </span>
       {sub && <span className="mt-2 block text-xs text-dim">{sub}</span>}
+      {extra}
     </>
   );
   const cls = "block px-0 py-5 sm:px-6 sm:first:pl-0";
