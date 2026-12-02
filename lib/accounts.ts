@@ -5,7 +5,7 @@
 import { adSpendForMonth } from "./adspend";
 import { lastMonths } from "./analytics";
 import { expenseTotal, hasExpenseData } from "./expenses";
-import { revenueForMonth } from "./finance";
+import { revenueItemsForMonth } from "./finance";
 import { getPilotStatus } from "./sales";
 import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "./types";
 
@@ -20,8 +20,9 @@ export type PnlMonth = {
   label: string;
   year: number;
   month: number;
-  sales: number;
-  web: number;
+  sales: number; // one-off sales income (onboarding, calls)
+  web: number; // one-off website income (deposits, final payments, yearly maintenance)
+  mrr: number; // recurring: monthly maintenance + retainers
   income: number;
   expenses: number;
   ads: number;
@@ -42,8 +43,13 @@ export function monthlyPnl(
   directorPay: DirectorPay[] = [],
 ): PnlMonth[] {
   return lastMonths(n).map((m) => {
-    const rev = revenueForMonth(projects, months, m.year, m.month, payments);
-    const income = rev.web + rev.sales;
+    const items = revenueItemsForMonth(projects, months, m.year, m.month, payments);
+    const sum = (f: (i: (typeof items)[number]) => boolean) =>
+      items.filter(f).reduce((s, i) => s + i.amount, 0);
+    const mrr = sum((i) => !!i.recurring);
+    const salesOneOff = sum((i) => !i.recurring && i.project.client_type === "sales_system");
+    const webOneOff = sum((i) => !i.recurring && i.project.client_type !== "sales_system");
+    const income = mrr + salesOneOff + webOneOff;
     const tracked = hasExpenseData(m.year, m.month);
     const expenses = tracked ? expenseTotal(m.year, m.month) : 0;
     const ads = adSpendForMonth(adSpend, m.year, m.month).total;
@@ -59,8 +65,9 @@ export function monthlyPnl(
       label: new Date(m.year, m.month, 1).toLocaleString("en-IE", { month: "short", year: "2-digit" }),
       year: m.year,
       month: m.month,
-      sales: rev.sales,
-      web: rev.web,
+      sales: salesOneOff,
+      web: webOneOff,
+      mrr,
       income,
       expenses,
       ads,
@@ -79,13 +86,14 @@ export function sumPnl(rows: PnlMonth[]) {
     (a, r) => ({
       sales: a.sales + r.sales,
       web: a.web + r.web,
+      mrr: a.mrr + r.mrr,
       income: a.income + r.income,
       expenses: a.expenses + r.expenses,
       ads: a.ads + r.ads,
       wages: a.wages + r.wages,
       profit: a.profit + r.profit,
     }),
-    { sales: 0, web: 0, income: 0, expenses: 0, ads: 0, wages: 0, profit: 0 },
+    { sales: 0, web: 0, mrr: 0, income: 0, expenses: 0, ads: 0, wages: 0, profit: 0 },
   );
   return { ...s, margin: s.income > 0 ? s.profit / s.income : null };
 }

@@ -78,7 +78,7 @@ export function AccountsView({
           <Figure
             label={`Income ${year}`}
             value={eur(ytd.income)}
-            sub={`Sales ${eur(ytd.sales)} · Web ${eur(ytd.web)}`}
+            sub={`Sales ${eur(ytd.sales)} · Web ${eur(ytd.web)} · MRR ${eur(ytd.mrr)}`}
           />
           <Figure
             label={`Expenses ${year}`}
@@ -122,6 +122,7 @@ export function AccountsView({
                 label: r.label,
                 sales: r.sales,
                 web: r.web,
+                mrr: r.mrr,
                 income: r.income,
                 expenses: r.expenses,
                 ads: r.ads,

@@ -8,6 +8,7 @@ export type PnlDetailRow = {
   label: string;
   sales: number;
   web: number;
+  mrr: number;
   income: number;
   expenses: number;
   ads: number;
@@ -40,12 +41,13 @@ export function PnlTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="tnum w-full min-w-[720px] text-sm">
+      <table className="tnum w-full min-w-[880px] text-sm">
         <thead>
           <tr className="border-b border-border-strong">
             <th className={th}>Month</th>
             <th className={th}>Sales</th>
             <th className={th}>Websites</th>
+            <th className={th}>MRR</th>
             <th className={th}>Income</th>
             <th className={th}>Expenses</th>
             <th className={th}>Meta ads</th>
@@ -75,6 +77,7 @@ export function PnlTable({
                   </td>
                   <td className={`${td} text-muted`}>{eur(r.sales)}</td>
                   <td className={`${td} text-muted`}>{eur(r.web)}</td>
+                  <td className={`${td} text-muted`}>{eur(r.mrr)}</td>
                   <td className={`${td} text-fg`}>{eur(r.income)}</td>
                   <td className={`${td} text-muted`}>{r.tracked ? eur(r.expenses) : "—"}</td>
                   <td className={`${td} text-muted`}>{r.ads ? eur(r.ads) : "—"}</td>
@@ -90,7 +93,7 @@ export function PnlTable({
                 </tr>
                 {isOpen && (
                   <tr className="border-b border-border-strong bg-surface-1">
-                    <td colSpan={9} className="px-4 pt-3 pb-5">
+                    <td colSpan={10} className="px-4 pt-3 pb-5">
                       <div className="grid gap-8 md:grid-cols-2">
                         <div>
                           <p className="mb-2 flex justify-between text-xs text-dim">
@@ -168,6 +171,7 @@ export function PnlTable({
             <td className={`${td} text-fg`}>{total.label}</td>
             <td className={`${td} text-fg`}>{eur(total.sales)}</td>
             <td className={`${td} text-fg`}>{eur(total.web)}</td>
+            <td className={`${td} text-fg`}>{eur(total.mrr)}</td>
             <td className={`${td} text-fg`}>{eur(total.income)}</td>
             <td className={`${td} text-fg`}>{eur(total.expenses)}</td>
             <td className={`${td} text-fg`}>{eur(total.ads)}</td>

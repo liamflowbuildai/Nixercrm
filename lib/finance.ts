@@ -63,7 +63,12 @@ function parseDate(dateStr: string): Date {
 // any retainer) in the month they happened — counted when held, not when paid.
 // Website maintenance: yearly payments count in the month they were paid;
 // monthly clients count their monthly fee each month from billing start.
-export type RevenueItem = { project: Project; source: string; amount: number };
+export type RevenueItem = {
+  project: Project;
+  source: string;
+  amount: number;
+  recurring?: boolean; // monthly maintenance or a retainer (MRR)
+};
 
 function collectRevenueItems(
   projects: Project[],
@@ -72,8 +77,8 @@ function collectRevenueItems(
   payments: MaintenancePayment[] = [],
 ): RevenueItem[] {
   const items: RevenueItem[] = [];
-  const add = (project: Project, source: string, amount: number) => {
-    if (amount > 0) items.push({ project, source, amount });
+  const add = (project: Project, source: string, amount: number, recurring = false) => {
+    if (amount > 0) items.push({ project, source, amount, recurring });
   };
 
   for (const project of projects) {
@@ -113,6 +118,7 @@ function collectRevenueItems(
               project,
               "Monthly maintenance (assumed paid)",
               monthlyMaintenanceIn(project, d.getFullYear(), d.getMonth()),
+              true,
             );
           }
           d.setMonth(d.getMonth() + 1);
@@ -129,7 +135,7 @@ function collectRevenueItems(
         if (matchesDate(parseDate(m.month))) {
           const calls = (m.calls_held ?? 0) * (project.price_per_call ?? 0);
           add(project, `${m.calls_held} calls held${m.paid_at ? "" : " (not paid yet)"}`, calls);
-          add(project, "Retainer", m.retainer_amount ?? 0);
+          add(project, "Retainer", m.retainer_amount ?? 0, true);
         }
       }
     }
