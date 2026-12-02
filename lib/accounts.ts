@@ -109,11 +109,17 @@ export function sumPnl(rows: PnlMonth[]) {
 export function directorsPay(pnl: PnlMonth[]) {
   const current = pnl[pnl.length - 1];
   const avgProfit = current ? current.profitBeforeWages : 0; // this month's profit
-  const retained = Math.max(0, avgProfit) * RETAIN_SHARE;
-  const metaBuffer = Math.min(META_BUFFER, Math.max(0, avgProfit - retained));
-  const pot = Math.max(0, avgProfit - retained - META_BUFFER);
+  const P = Math.max(0, avgProfit);
+  const retained = P * RETAIN_SHARE;
+  // Salary cost C is deductible, so corporation tax T is charged on what stays
+  // in the company: T = rate × (P − C). Everything must add up to P:
+  //   C + retained + buffer + T = P  →  C = P − (retained + buffer) / (1 − rate)
+  const salaryCost = Math.max(0, P - (retained + META_BUFFER) / (1 - CORPORATION_TAX));
+  const taxSetAside = (P - salaryCost) * CORPORATION_TAX;
+  const metaBuffer = Math.min(META_BUFFER, Math.max(0, P - retained));
+  const pot = salaryCost;
   const grossEach = pot / DIRECTORS.length / (1 + EMPLOYER_PRSI);
-  return { monthLabel: current?.label ?? "", avgProfit, retained, metaBuffer, pot, grossEach };
+  return { monthLabel: current?.label ?? "", avgProfit, retained, metaBuffer, taxSetAside, pot, grossEach };
 }
 
 // Corporation tax to put aside on profit kept in the company this year
