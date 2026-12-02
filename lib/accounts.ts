@@ -13,6 +13,11 @@ export const CORPORATION_TAX = 0.125; // Irish trading rate
 export const EMPLOYER_PRSI = 0.1125; // approx. employer PRSI on director salaries
 export const VAT_THRESHOLD_SERVICES = 42500; // € in any 12 months (services)
 export const RETAIN_SHARE = 0.25; // share of profit kept in the business
+// Also kept every month on top of that, so there's always money to put into
+// Meta: €20 a day for a month.
+export const META_BUFFER_PER_DAY = 20;
+export const META_BUFFER_DAYS = 30;
+export const META_BUFFER = META_BUFFER_PER_DAY * META_BUFFER_DAYS;
 export const DIRECTORS = ["Liam", "Paddy"];
 
 export type PnlMonth = {
@@ -106,9 +111,11 @@ export function directorsPay(pnl: PnlMonth[]) {
   const avgProfit = tracked.length
     ? tracked.reduce((s, r) => s + r.profitBeforeWages, 0) / tracked.length
     : 0;
-  const pot = Math.max(0, avgProfit) * (1 - RETAIN_SHARE);
+  const retained = Math.max(0, avgProfit) * RETAIN_SHARE;
+  const metaBuffer = Math.min(META_BUFFER, Math.max(0, avgProfit - retained));
+  const pot = Math.max(0, avgProfit - retained - META_BUFFER);
   const grossEach = pot / DIRECTORS.length / (1 + EMPLOYER_PRSI);
-  return { monthsUsed: tracked.length, avgProfit, pot, grossEach };
+  return { monthsUsed: tracked.length, avgProfit, retained, metaBuffer, pot, grossEach };
 }
 
 // Corporation tax to put aside on profit kept in the company this year

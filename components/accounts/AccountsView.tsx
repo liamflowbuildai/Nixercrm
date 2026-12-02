@@ -4,6 +4,9 @@ import {
   DIRECTORS,
   EMPLOYER_PRSI,
   RETAIN_SHARE,
+  META_BUFFER,
+  META_BUFFER_DAYS,
+  META_BUFFER_PER_DAY,
   VAT_THRESHOLD_SERVICES,
   adPerformance,
   corporationTaxSetAside,
@@ -179,7 +182,10 @@ export function AccountsView({
               {eur(pay.grossEach)}
             </p>
             <p className="mt-3 text-sm text-muted">
-              Gross, for {DIRECTORS.join(" and ")} at 50/50. Nothing has been taken out so far.
+              Gross, for {DIRECTORS.join(" and ")} at 50/50.{" "}
+              {DIRECTORS.some((d) => thisMonthWages[d] > 0)
+                ? `Taken this month: ${DIRECTORS.map((d) => `${d} ${eur(thisMonthWages[d] ?? 0)}`).join(", ")}.`
+                : "Nothing taken this month yet."}
             </p>
           </div>
           <Panel title="How that's worked out">
@@ -191,8 +197,14 @@ export function AccountsView({
                 <dd className="text-fg">{signed(pay.avgProfit)}</dd>
               </div>
               <div className="flex justify-between border-b border-border py-1.5">
-                <dt className="text-muted">Keep {RETAIN_SHARE * 100}% in the business as a buffer</dt>
-                <dd className="text-fg">−{eur(Math.max(0, pay.avgProfit) * RETAIN_SHARE)}</dd>
+                <dt className="text-muted">Keep {RETAIN_SHARE * 100}% in the business</dt>
+                <dd className="text-fg">−{eur(pay.retained)}</dd>
+              </div>
+              <div className="flex justify-between border-b border-border py-1.5">
+                <dt className="text-muted">
+                  Plus a Meta buffer ({eur(META_BUFFER_PER_DAY)}/day × {META_BUFFER_DAYS} days = {eur(META_BUFFER)})
+                </dt>
+                <dd className="text-fg">−{eur(pay.metaBuffer)}</dd>
               </div>
               <div className="flex justify-between border-b border-border py-1.5">
                 <dt className="text-muted">Available for salaries</dt>
@@ -207,8 +219,9 @@ export function AccountsView({
             </dl>
             <p className="mt-3 text-xs text-dim">
               Salary is a company cost, so it reduces the profit corporation tax is charged on. Income tax, USC
-              and employee PRSI then come out of each salary through payroll. Until there are three months of
-              tracked profit, this is based on fewer months and will move around.
+              and employee PRSI then come out of each salary through payroll.
+              {pay.monthsUsed < 3 &&
+                " Until there are three months of tracked profit, this is based on fewer months and will move around."}
             </p>
           </Panel>
         </div>
