@@ -66,6 +66,7 @@ export type AdSpend = {
   daily_budget: number | null;
   actual_total: number | null;
   updated_at: string;
+  source?: "meta"; // actual_total pulled from Meta's API (not typed in)
 };
 
 // A maintenance payment from a yearly-billed website client.

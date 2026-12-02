@@ -23,6 +23,7 @@ export function MonthMoney({
   ad,
   prevLabel,
   prevProfit,
+  meta = { connected: false, error: null },
 }: {
   monthName: string;
   monthKey: string; // YYYY-MM
@@ -33,6 +34,7 @@ export function MonthMoney({
   ad: MonthAdSpend;
   prevLabel: string;
   prevProfit: number | null;
+  meta?: { connected: boolean; error: string | null };
 }) {
   const outgoings = expenses + ad.total;
   const profit = revenue - outgoings;
@@ -103,7 +105,9 @@ export function MonthMoney({
           <dt className="text-muted">
             Meta ads{" "}
             <span className="text-xs text-dim">
-              {ad.isActual
+              {ad.fromMeta
+                ? `(from Meta: ${formatCurrency(ad.soFar)} so far${ad.total > ad.soFar ? `, + ${formatCurrency(ad.daily)}/day for the rest of the month` : ""})`
+                : ad.isActual
                 ? "(actual)"
                 : ad.daily > 0
                   ? `(${formatCurrency(ad.daily)}/day × ${days}, ${formatCurrency(ad.soFar)} so far)`
@@ -153,7 +157,10 @@ export function MonthMoney({
         </button>
       </form>
       <p className="mt-1.5 text-xs text-dim">
-        Daily × days in the month until you enter the actual total from Meta.
+        {meta.connected && !meta.error
+          ? "Real spend comes from Meta automatically (updates hourly). The €/day is only used to estimate the rest of this month."
+          : "Daily × days in the month until you enter the actual total from Meta."}
+        {meta.error && <span className="block text-danger">⚠ Meta connection error: {meta.error}</span>}
       </p>
     </div>
   );

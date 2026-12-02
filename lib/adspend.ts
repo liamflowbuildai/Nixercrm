@@ -14,6 +14,7 @@ export type MonthAdSpend = {
   total: number; // full month: actual total if entered, else daily × days in month
   soFar: number; // spent to date this month (estimate from daily unless actual entered)
   isActual: boolean;
+  fromMeta: boolean;
 };
 
 // Meta ad spend for a month. A recorded actual total wins over the daily
@@ -29,8 +30,19 @@ export function adSpendForMonth(
   const days = daysInMonth(year, month);
   const isCurrent = today.getFullYear() === year && today.getMonth() === month;
   const elapsed = isCurrent ? today.getDate() : days;
+  const fromMeta = row?.source === "meta";
   if (row?.actual_total != null) {
-    return { row, daily, total: row.actual_total, soFar: row.actual_total, isActual: true };
+    // Meta's figure for the current month is spend so far; for a full-month
+    // view, add the daily budget for the days still to come.
+    const remaining = isCurrent && fromMeta ? daily * (days - elapsed) : 0;
+    return {
+      row,
+      daily,
+      total: row.actual_total + remaining,
+      soFar: row.actual_total,
+      isActual: true,
+      fromMeta,
+    };
   }
-  return { row, daily, total: daily * days, soFar: daily * elapsed, isActual: false };
+  return { row, daily, total: daily * days, soFar: daily * elapsed, isActual: false, fromMeta: false };
 }

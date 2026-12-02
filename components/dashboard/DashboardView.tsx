@@ -43,12 +43,14 @@ export function DashboardView({
   months,
   adSpend = [],
   payments = [],
+  meta,
   range,
 }: {
   projects: Project[];
   months: SalesMonth[];
   adSpend?: AdSpend[];
   payments?: MaintenancePayment[];
+  meta?: { connected: boolean; error: string | null };
   range: RangeValue;
 }) {
   const websiteProjects = projects.filter((p) => p.client_type !== "sales_system");
@@ -120,6 +122,7 @@ export function DashboardView({
                 ad={ad}
                 prevLabel={lastMonth.label}
                 prevProfit={showPrevProfit ? prevProfit : null}
+                meta={meta}
               />
             </div>
           </div>

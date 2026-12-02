@@ -145,7 +145,9 @@ export function AccountsView({
                       .map((e) => ({ name: e.name, amount: e.amount, oneOff: !e.recurring }))
                       .sort((a, b) => b.amount - a.amount)
                   : [],
-                adNote: ad.isActual
+                adNote: ad.fromMeta
+                  ? "(from Meta)"
+                  : ad.isActual
                   ? "(actual total)"
                   : ad.daily > 0
                     ? `(${formatCurrency(ad.daily)}/day)`

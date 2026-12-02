@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { fetchMetaSpend } from "./meta";
 import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "./types";
 
 export async function loadCrmData() {
@@ -13,6 +14,23 @@ export async function loadCrmData() {
     supabase.from("maintenance_payments").select("*"),
     supabase.from("director_pay").select("*"),
   ]);
+  const meta = await fetchMetaSpend();
+
+  // Meta's real spend replaces any typed-in figure for that month; the typed
+  // €/day stays as the estimate for the rest of the current month.
+  const manual = (adRows ?? []) as AdSpend[];
+  const adSpend: AdSpend[] = manual.filter((r) => !(r.month.slice(0, 7) in meta.byMonth));
+  for (const [key, spend] of Object.entries(meta.byMonth)) {
+    const typed = manual.find((r) => r.month.startsWith(key));
+    adSpend.push({
+      id: typed?.id ?? `meta-${key}`,
+      month: `${key}-01`,
+      daily_budget: typed?.daily_budget ?? null,
+      actual_total: Math.round(spend * 100) / 100,
+      updated_at: new Date().toISOString(),
+      source: "meta",
+    });
+  }
 
   const projects = ((data ?? []) as Project[]).map((p) => ({
     ...p,
@@ -23,7 +41,8 @@ export async function loadCrmData() {
   return {
     projects,
     months,
-    adSpend: (adRows ?? []) as AdSpend[],
+    adSpend,
+    meta: { connected: meta.connected, error: meta.error, currency: meta.currency },
     maintenancePayments: (payRows ?? []) as MaintenancePayment[],
     directorPay: (wageRows ?? []) as DirectorPay[],
     websiteProjects: projects.filter((p) => p.client_type !== "sales_system"),

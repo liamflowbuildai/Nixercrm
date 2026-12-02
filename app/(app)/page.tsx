@@ -4,13 +4,14 @@ import { loadCrmData } from "@/lib/data";
 
 export default async function DashboardPage(props: PageProps<"/">) {
   const searchParams = await props.searchParams;
-  const { projects, months, adSpend, maintenancePayments } = await loadCrmData();
+  const { projects, months, adSpend, maintenancePayments, meta } = await loadCrmData();
   return (
     <DashboardView
       projects={projects}
       months={months}
       adSpend={adSpend}
       payments={maintenancePayments}
+      meta={meta}
       range={parseRange(searchParams.range)}
     />
   );
