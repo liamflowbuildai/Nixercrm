@@ -1,5 +1,5 @@
 import { stageIndex } from "./stages";
-import { getPilotStatus, isLiveSalesClient, monthAmount } from "./sales";
+import { getPilotStatus, isLiveSalesClient } from "./sales";
 import { billingOf, hasActiveMaintenance, monthlyMaintenanceIn, monthlyStart, yearlyStatus } from "./maintenance";
 import type { MaintenancePayment, Project, SalesMonth } from "./types";
 
@@ -63,32 +63,40 @@ function parseDate(dateStr: string): Date {
 // any retainer) in the month they happened — counted when held, not when paid.
 // Website maintenance: yearly payments count in the month they were paid;
 // monthly clients count their monthly fee each month from billing start.
-function collectRevenueLines(
+export type RevenueItem = { project: Project; source: string; amount: number };
+
+function collectRevenueItems(
   projects: Project[],
   months: SalesMonth[],
   matchesDate: (date: Date) => boolean,
   payments: MaintenancePayment[] = [],
-) {
-  const lines: Array<{ project: Project; amount: number }> = [];
+): RevenueItem[] {
+  const items: RevenueItem[] = [];
+  const add = (project: Project, source: string, amount: number) => {
+    if (amount > 0) items.push({ project, source, amount });
+  };
 
   for (const project of projects) {
-    let amount = 0;
-
     if (isWebsite(project)) {
       if (project.deposit_paid_at && project.deposit_amount) {
         if (matchesDate(parseDate(project.deposit_paid_at))) {
-          amount += project.deposit_amount;
+          add(project, "Deposit", project.deposit_amount);
         }
       }
       if (project.invoice_paid_at) {
         if (matchesDate(parseDate(project.invoice_paid_at))) {
-          amount +=
-            (project.budget_amount ?? 0) - (project.deposit_amount ?? 0);
+          add(
+            project,
+            project.deposit_amount
+              ? "Final payment"
+              : "Final payment (no deposit recorded, so full budget)",
+            (project.budget_amount ?? 0) - (project.deposit_amount ?? 0),
+          );
         }
       }
       for (const pay of payments) {
         if (pay.project_id === project.id && matchesDate(parseDate(pay.paid_at))) {
-          amount += pay.amount;
+          add(project, "Yearly maintenance payment", pay.amount);
         }
       }
       const start = billingOf(project) === "monthly" ? monthlyStart(project) : null;
@@ -98,7 +106,11 @@ function collectRevenueLines(
         d.setDate(1);
         while (d <= now) {
           if (matchesDate(d)) {
-            amount += monthlyMaintenanceIn(project, d.getFullYear(), d.getMonth());
+            add(
+              project,
+              "Monthly maintenance (assumed paid)",
+              monthlyMaintenanceIn(project, d.getFullYear(), d.getMonth()),
+            );
           }
           d.setMonth(d.getMonth() + 1);
         }
@@ -106,23 +118,53 @@ function collectRevenueLines(
     } else {
       if (project.onboarding_paid_at && project.onboarding_fee) {
         if (matchesDate(parseDate(project.onboarding_paid_at))) {
-          amount += project.onboarding_fee;
+          add(project, "Onboarding fee", project.onboarding_fee);
         }
       }
       for (const m of months) {
         if (m.project_id !== project.id) continue;
         if (matchesDate(parseDate(m.month))) {
-          amount += monthAmount(project, m);
+          const calls = (m.calls_held ?? 0) * (project.price_per_call ?? 0);
+          add(project, `${m.calls_held} calls held${m.paid_at ? "" : " (not paid yet)"}`, calls);
+          add(project, "Retainer", m.retainer_amount ?? 0);
         }
       }
     }
-
-    if (amount > 0) {
-      lines.push({ project, amount });
-    }
   }
 
-  return lines;
+  return items;
+}
+
+// Per-project totals (for figures and trend charts).
+function collectRevenueLines(
+  projects: Project[],
+  months: SalesMonth[],
+  matchesDate: (date: Date) => boolean,
+  payments: MaintenancePayment[] = [],
+) {
+  const byProject = new Map<string, { project: Project; amount: number }>();
+  for (const item of collectRevenueItems(projects, months, matchesDate, payments)) {
+    const line = byProject.get(item.project.id) ?? { project: item.project, amount: 0 };
+    line.amount += item.amount;
+    byProject.set(item.project.id, line);
+  }
+  return [...byProject.values()];
+}
+
+// Every item counted as revenue in one calendar month, with what it is.
+export function revenueItemsForMonth(
+  projects: Project[],
+  months: SalesMonth[],
+  year: number,
+  month: number,
+  payments: MaintenancePayment[] = [],
+): RevenueItem[] {
+  return collectRevenueItems(
+    projects,
+    months,
+    (d) => d.getFullYear() === year && d.getMonth() === month,
+    payments,
+  ).sort((a, b) => b.amount - a.amount);
 }
 
 // Revenue for one calendar month, split by client type (for trend charts).
