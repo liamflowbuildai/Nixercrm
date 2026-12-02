@@ -10,6 +10,11 @@ import { getPilotStatus } from "./sales";
 import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "./types";
 
 export const CORPORATION_TAX = 0.125; // Irish trading rate
+// Off: FlowBuild's accountant advised corporation tax isn't a concern at this
+// early stage (Dec 2026). Set to true when the accountant says it applies,
+// and the salary maths and the Accounts tab start setting it aside again.
+export const SET_ASIDE_CORPORATION_TAX = false;
+const CT_RATE = SET_ASIDE_CORPORATION_TAX ? CORPORATION_TAX : 0;
 export const EMPLOYER_PRSI = 0.1125; // approx. employer PRSI on director salaries
 export const VAT_THRESHOLD_SERVICES = 42500; // € in any 12 months (services)
 export const RETAIN_SHARE = 0.25; // share of profit kept in the business
@@ -114,8 +119,8 @@ export function directorsPay(pnl: PnlMonth[]) {
   // Salary cost C is deductible, so corporation tax T is charged on what stays
   // in the company: T = rate × (P − C). Everything must add up to P:
   //   C + retained + buffer + T = P  →  C = P − (retained + buffer) / (1 − rate)
-  const salaryCost = Math.max(0, P - (retained + META_BUFFER) / (1 - CORPORATION_TAX));
-  const taxSetAside = (P - salaryCost) * CORPORATION_TAX;
+  const salaryCost = Math.max(0, P - (retained + META_BUFFER) / (1 - CT_RATE));
+  const taxSetAside = (P - salaryCost) * CT_RATE;
   const metaBuffer = Math.min(META_BUFFER, Math.max(0, P - retained));
   const pot = salaryCost;
   const grossEach = pot / DIRECTORS.length / (1 + EMPLOYER_PRSI);
@@ -125,7 +130,7 @@ export function directorsPay(pnl: PnlMonth[]) {
 // Corporation tax to put aside on profit kept in the company this year
 // (profit paid out as salary is a cost, so it isn't taxed at 12.5%).
 export function corporationTaxSetAside(profitYtd: number) {
-  return Math.max(0, profitYtd) * CORPORATION_TAX;
+  return Math.max(0, profitYtd) * CT_RATE;
 }
 
 export type AdMonth = {

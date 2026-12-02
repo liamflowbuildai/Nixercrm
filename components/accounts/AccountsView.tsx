@@ -1,6 +1,7 @@
 import { Figure, FigureRow, Panel, Section } from "@/components/dashboard/Figure";
 import {
   CORPORATION_TAX,
+  SET_ASIDE_CORPORATION_TAX,
   DIRECTORS,
   EMPLOYER_PRSI,
   RETAIN_SHARE,
@@ -101,7 +102,11 @@ export function AccountsView({
           <Figure
             label="Corporation tax to set aside"
             value={eur(ct)}
-            sub={`${CORPORATION_TAX * 100}% of ${year} profit`}
+            sub={
+              SET_ASIDE_CORPORATION_TAX
+                ? `${CORPORATION_TAX * 100}% of ${year} profit`
+                : "Not set aside: start-up stage, per your accountant"
+            }
           />
         </FigureRow>
         {untrackedMonths > 0 && (
@@ -208,12 +213,14 @@ export function AccountsView({
                 </dt>
                 <dd className="text-fg">−{eur(pay.metaBuffer)}</dd>
               </div>
-              <div className="flex justify-between border-b border-border py-1.5">
-                <dt className="text-muted">
-                  Corporation tax on what stays in the company ({CORPORATION_TAX * 100}%)
-                </dt>
-                <dd className="text-fg">−{eur(pay.taxSetAside)}</dd>
-              </div>
+              {SET_ASIDE_CORPORATION_TAX && (
+                <div className="flex justify-between border-b border-border py-1.5">
+                  <dt className="text-muted">
+                    Corporation tax on what stays in the company ({CORPORATION_TAX * 100}%)
+                  </dt>
+                  <dd className="text-fg">−{eur(pay.taxSetAside)}</dd>
+                </div>
+              )}
               <div className="flex justify-between border-b border-border py-1.5">
                 <dt className="text-muted">Available for salaries</dt>
                 <dd className="text-fg">{eur(pay.pot)}</dd>
@@ -226,9 +233,10 @@ export function AccountsView({
               </div>
             </dl>
             <p className="mt-3 text-xs text-dim">
-              Salary is a company cost, so corporation tax is only due on what stays in the company. That tax is
-              set aside here each month. Income tax, USC and employee PRSI then come out of each salary through
-              payroll.
+              {SET_ASIDE_CORPORATION_TAX
+                ? "Salary is a company cost, so corporation tax is only due on what stays in the company. That tax is set aside here each month. "
+                : "Corporation tax isn't set aside, as your accountant advised it isn't a concern at this stage. "}
+              Income tax, USC and employee PRSI come out of each salary through payroll.
               {" "}It uses this month&apos;s figures so far, so it will rise as more money comes in during the month.
             </p>
           </Panel>
