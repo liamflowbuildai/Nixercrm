@@ -177,7 +177,7 @@ export function AccountsView({
       <Section title="What you can pay yourselves">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div className="border-t border-border pt-4">
-            <p className="text-sm text-muted">Safe monthly salary, each</p>
+            <p className="text-sm text-muted">Safe salary this month, each</p>
             <p className="mt-2 text-[48px] font-semibold leading-none tracking-[-0.05em] text-fg">
               {eur(pay.grossEach)}
             </p>
@@ -192,7 +192,7 @@ export function AccountsView({
             <dl className="tnum text-sm">
               <div className="flex justify-between border-b border-border py-1.5">
                 <dt className="text-muted">
-                  Average monthly profit ({pay.monthsUsed} tracked month{pay.monthsUsed === 1 ? "" : "s"})
+                  Profit this month ({pay.monthLabel}), before wages
                 </dt>
                 <dd className="text-fg">{signed(pay.avgProfit)}</dd>
               </div>
@@ -220,8 +220,7 @@ export function AccountsView({
             <p className="mt-3 text-xs text-dim">
               Salary is a company cost, so it reduces the profit corporation tax is charged on. Income tax, USC
               and employee PRSI then come out of each salary through payroll.
-              {pay.monthsUsed < 3 &&
-                " Until there are three months of tracked profit, this is based on fewer months and will move around."}
+              {" "}It uses this month&apos;s figures so far, so it will rise as more money comes in during the month.
             </p>
           </Panel>
         </div>

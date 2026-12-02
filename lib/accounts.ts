@@ -103,19 +103,17 @@ export function sumPnl(rows: PnlMonth[]) {
   return { ...s, margin: s.income > 0 ? s.profit / s.income : null };
 }
 
-// Directors' pay: average profit over the last (up to) 3 tracked months, keep
-// a share in the business, and pay the rest as salary split 50/50. Salary
+// Directors' pay: this month's profit (before wages), keep a share and a Meta
+// buffer in the business, and pay the rest as salary split 50/50. Salary
 // costs the company employer PRSI on top, so the gross each is net of that.
 export function directorsPay(pnl: PnlMonth[]) {
-  const tracked = pnl.filter((r) => r.tracked).slice(-3);
-  const avgProfit = tracked.length
-    ? tracked.reduce((s, r) => s + r.profitBeforeWages, 0) / tracked.length
-    : 0;
+  const current = pnl[pnl.length - 1];
+  const avgProfit = current ? current.profitBeforeWages : 0; // this month's profit
   const retained = Math.max(0, avgProfit) * RETAIN_SHARE;
   const metaBuffer = Math.min(META_BUFFER, Math.max(0, avgProfit - retained));
   const pot = Math.max(0, avgProfit - retained - META_BUFFER);
   const grossEach = pot / DIRECTORS.length / (1 + EMPLOYER_PRSI);
-  return { monthsUsed: tracked.length, avgProfit, retained, metaBuffer, pot, grossEach };
+  return { monthLabel: current?.label ?? "", avgProfit, retained, metaBuffer, pot, grossEach };
 }
 
 // Corporation tax to put aside on profit kept in the company this year
