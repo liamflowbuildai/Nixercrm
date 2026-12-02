@@ -78,3 +78,19 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
+
+/* Figure rows: hairline between figures, none at the start of each row, so
+   every row lines up on the left whatever the column count. */
+.figrow > * { padding: 20px 0; }
+@media (min-width: 640px) {
+  .figrow > * { padding: 20px 24px; border-left: 1px solid var(--border); }
+  .figrow-3 > *:nth-child(3n + 1),
+  .figrow-2-4 > *:nth-child(2n + 1),
+  .figrow-3-5 > *:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
+}
+@media (min-width: 1024px) {
+  .figrow-2-4 > *:nth-child(2n + 1) { border-left: 1px solid var(--border); padding-left: 24px; }
+  .figrow-2-4 > *:nth-child(4n + 1) { border-left: 0; padding-left: 0; }
+  .figrow-3-5 > *:nth-child(3n + 1) { border-left: 1px solid var(--border); padding-left: 24px; }
+  .figrow-3-5 > *:nth-child(5n + 1) { border-left: 0; padding-left: 0; }
+}

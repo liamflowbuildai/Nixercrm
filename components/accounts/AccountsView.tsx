@@ -12,8 +12,10 @@ import {
   sumPnl,
 } from "@/lib/accounts";
 import type { AdSpend, MaintenancePayment, Project, SalesMonth } from "@/lib/types";
-import { expenseTotal } from "@/lib/expenses";
-import { computeFinancialSummary } from "@/lib/finance";
+import { expenseTotal, expensesForMonth } from "@/lib/expenses";
+import { adSpendForMonth } from "@/lib/adspend";
+import { PnlTable } from "@/components/accounts/PnlTable";
+import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { formatCurrency } from "@/lib/format";
 
 const pct = (n: number | null) => (n == null ? "—" : `${Math.round(n * 100)}%`);
@@ -86,51 +88,43 @@ export function AccountsView({
       </FigureRow>
 
       <Section title="Monthly profit & loss">
-        <div className="overflow-x-auto">
-          <table className="tnum w-full min-w-[720px] text-sm">
-            <thead>
-              <tr className="border-b border-border-strong">
-                <th className={th}>Month</th>
-                <th className={th}>Sales</th>
-                <th className={th}>Websites</th>
-                <th className={th}>Income</th>
-                <th className={th}>Expenses</th>
-                <th className={th}>Meta ads</th>
-                <th className={th}>Profit</th>
-                <th className={th}>Margin</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pnl
-                .slice()
-                .reverse()
-                .map((r) => (
-                  <tr key={r.key} className="border-b border-border">
-                    <td className={`${td} text-muted`}>{r.label}</td>
-                    <td className={`${td} text-muted`}>{eur(r.sales)}</td>
-                    <td className={`${td} text-muted`}>{eur(r.web)}</td>
-                    <td className={`${td} text-fg`}>{eur(r.income)}</td>
-                    <td className={`${td} text-muted`}>{r.tracked ? eur(r.expenses) : "—"}</td>
-                    <td className={`${td} text-muted`}>{r.ads ? eur(r.ads) : "—"}</td>
-                    <td className={`${td} ${!r.tracked ? "text-dim" : r.profit < 0 ? "text-danger" : "text-fg"}`}>
-                      {r.tracked ? signed(r.profit) : "—"}
-                    </td>
-                    <td className={`${td} text-muted`}>{r.tracked ? pct(r.margin) : "—"}</td>
-                  </tr>
-                ))}
-              <tr className="font-semibold">
-                <td className={`${td} text-fg`}>{trackedLabel || "Tracked"}</td>
-                <td className={`${td} text-fg`}>{eur(trackedSum.sales)}</td>
-                <td className={`${td} text-fg`}>{eur(trackedSum.web)}</td>
-                <td className={`${td} text-fg`}>{eur(trackedSum.income)}</td>
-                <td className={`${td} text-fg`}>{eur(trackedSum.expenses)}</td>
-                <td className={`${td} text-fg`}>{eur(trackedSum.ads)}</td>
-                <td className={`${td} text-fg`}>{signed(trackedSum.profit)}</td>
-                <td className={`${td} text-fg`}>{pct(trackedSum.margin)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <PnlTable
+          rows={pnl
+            .slice()
+            .reverse()
+            .map((r) => {
+              const ad = adSpendForMonth(adSpend, r.year, r.month);
+              return {
+                key: r.key,
+                label: r.label,
+                sales: r.sales,
+                web: r.web,
+                income: r.income,
+                expenses: r.expenses,
+                ads: r.ads,
+                profit: r.profit,
+                margin: r.margin,
+                tracked: r.tracked,
+                incomeItems: revenueItemsForMonth(projects, months, r.year, r.month, maintenancePayments).map((i) => ({
+                  projectId: i.project.id,
+                  name: i.project.name,
+                  source: i.source,
+                  amount: i.amount,
+                })),
+                expenseItems: r.tracked
+                  ? expensesForMonth(r.year, r.month)
+                      .map((e) => ({ name: e.name, amount: e.amount, oneOff: !e.recurring }))
+                      .sort((a, b) => b.amount - a.amount)
+                  : [],
+                adNote: ad.isActual
+                  ? "(actual total)"
+                  : ad.daily > 0
+                    ? `(${formatCurrency(ad.daily)}/day)`
+                    : "(not entered)",
+              };
+            })}
+          total={{ label: trackedLabel || "Tracked", ...trackedSum }}
+        />
         <p className="mt-3 text-xs text-dim">
           Expenses are tracked from October 2026, so profit shows from then. Earlier months show income only.
           Income: cash in for websites and maintenance, held calls and onboarding for sales clients.

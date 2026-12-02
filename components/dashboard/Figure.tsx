@@ -26,7 +26,7 @@ export function Figure({
       {extra}
     </>
   );
-  const cls = "block px-0 py-5 sm:px-6 sm:first:pl-0";
+  const cls = "block min-w-0";
   return href ? (
     <Link href={href} className={`${cls} transition-colors hover:bg-surface-1`}>
       {body}
@@ -39,14 +39,12 @@ export function Figure({
 export function FigureRow({ children, cols = 4 }: { children: ReactNode; cols?: number }) {
   const grid =
     cols === 5
-      ? "sm:grid-cols-3 lg:grid-cols-5"
+      ? "figrow-3-5 sm:grid-cols-3 lg:grid-cols-5"
       : cols === 3
-        ? "sm:grid-cols-3"
-        : "sm:grid-cols-2 lg:grid-cols-4";
+        ? "figrow-3 sm:grid-cols-3"
+        : "figrow-2-4 sm:grid-cols-2 lg:grid-cols-4";
   return (
-    <div
-      className={`grid grid-cols-2 gap-x-4 border-y border-border sm:gap-x-0 sm:divide-x sm:divide-border ${grid}`}
-    >
+    <div className={`figrow grid grid-cols-2 gap-x-4 border-y border-border sm:gap-x-0 ${grid}`}>
       {children}
     </div>
   );

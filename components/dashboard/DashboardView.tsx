@@ -27,6 +27,7 @@ import {
 } from "@/lib/analytics";
 import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
+import { mrrItems, outstandingItems, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
 import { expenseTotal, expensesForMonth, hasExpenseData } from "@/lib/expenses";
 import { isInPilot } from "@/lib/sales";
@@ -132,21 +133,32 @@ export function DashboardView({
               label="Pipeline value"
               value={formatCurrency(fin.pipelineValue.total)}
               sub={`Sales ${formatCurrency(fin.pipelineValue.salesTotal)} · Web ${formatCurrency(fin.pipelineValue.websiteTotal)}`}
+              extra={<RevenueBreakdown items={pipelineItems(fin.pipelineValue.lines, months)} />}
             />
             <Figure
               label="Outstanding"
               value={formatCurrency(fin.outstanding.total)}
-              sub="Work done or calls held, not paid yet"
+              sub="Work done, calls held or renewals due, not paid yet"
+              extra={<RevenueBreakdown items={outstandingItems(fin.outstanding.lines, months, payments)} />}
             />
             <Figure
               label={`Revenue ${new Date().getFullYear()}`}
               value={formatCurrency(fin.revenueThisYear.total)}
               sub={`Sales ${formatCurrency(fin.revenueThisYear.salesTotal)} · Web ${formatCurrency(fin.revenueThisYear.websiteTotal)}`}
+              extra={<RevenueBreakdown items={revenueItemsInYear(projects, months, now.getFullYear(), payments)} />}
             />
             <Figure
               label="Maintenance"
               value={`${formatCurrency(fin.monthlyMaintenance.total)}/mo`}
               sub={`MRR from ${fin.monthlyMaintenance.lines.length} monthly client${fin.monthlyMaintenance.lines.length === 1 ? "" : "s"} · + ${formatCurrency(fin.annualMaintenance.total)}/yr from ${fin.annualMaintenance.lines.length} yearly`}
+              extra={
+                <RevenueBreakdown
+                  items={[
+                    ...mrrItems(fin.monthlyMaintenance.lines),
+                    ...yearlyItems(fin.annualMaintenance.lines, payments),
+                  ]}
+                />
+              }
             />
           </FigureRow>
         </div>

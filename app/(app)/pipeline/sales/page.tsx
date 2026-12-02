@@ -4,6 +4,7 @@ import { Figure, FigureRow, Panel } from "@/components/dashboard/Figure";
 import { loadCrmData } from "@/lib/data";
 import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
+import { earnedItems, outstandingItems, pilotItems, pipelineItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
 import { isInPilot } from "@/lib/sales";
 import { salesHeadline } from "@/lib/analytics";
@@ -26,16 +27,36 @@ export default async function SalesPipelinePage() {
         </p>
       </div>
       <FigureRow cols={5}>
-        <Figure label="Still to come" value={formatCurrency(fin.pipelineValue.total)} sub="Unpaid onboarding + calls owed" />
+        <Figure
+          label="Still to come"
+          value={formatCurrency(fin.pipelineValue.total)}
+          sub="Unpaid onboarding + calls owed"
+          extra={<RevenueBreakdown items={pipelineItems(fin.pipelineValue.lines, months)} />}
+        />
         <Figure
           label={`Revenue in ${monthName}`}
           value={formatCurrency(fin.revenueThisMonth.total)}
           sub="Onboarding, calls held + retainers"
           extra={<RevenueBreakdown items={revenueItemsForMonth(salesProjects, months, now.getFullYear(), now.getMonth())} />}
         />
-        <Figure label="Made so far" value={formatCurrency(head.earned)} sub={`of ${formatCurrency(head.projected)} projected`} />
-        <Figure label="Outstanding" value={formatCurrency(fin.outstanding.total)} sub="Calls held, not paid yet" />
-        <Figure label="Pilots running" value={pilots.length} sub={`${head.callsHeld} / ${head.guaranteed} calls held`} />
+        <Figure
+          label="Made so far"
+          value={formatCurrency(head.earned)}
+          sub={`of ${formatCurrency(head.projected)} projected`}
+          extra={<RevenueBreakdown items={earnedItems(salesProjects, months)} />}
+        />
+        <Figure
+          label="Outstanding"
+          value={formatCurrency(fin.outstanding.total)}
+          sub="Calls held, not paid yet"
+          extra={<RevenueBreakdown items={outstandingItems(fin.outstanding.lines, months, [])} />}
+        />
+        <Figure
+          label="Pilots running"
+          value={pilots.length}
+          sub={`${head.callsHeld} / ${head.guaranteed} calls held`}
+          extra={<RevenueBreakdown items={pilotItems(pilots, months)} />}
+        />
       </FigureRow>
       <KanbanBoard
         id="sales-kanban"

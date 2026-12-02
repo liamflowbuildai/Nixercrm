@@ -154,6 +154,16 @@ function collectRevenueLines(
   return [...byProject.values()];
 }
 
+// Every item counted as revenue in any period, with what it is.
+export function revenueItemsForPeriod(
+  projects: Project[],
+  months: SalesMonth[],
+  matchesDate: (date: Date) => boolean,
+  payments: MaintenancePayment[] = [],
+): RevenueItem[] {
+  return collectRevenueItems(projects, months, matchesDate, payments).sort((a, b) => b.amount - a.amount);
+}
+
 // Every item counted as revenue in one calendar month, with what it is.
 export function revenueItemsForMonth(
   projects: Project[],

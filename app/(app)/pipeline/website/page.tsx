@@ -4,6 +4,7 @@ import { Figure, FigureRow, Panel } from "@/components/dashboard/Figure";
 import { loadCrmData } from "@/lib/data";
 import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
+import { mrrItems, outstandingItems, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
 import { WEBSITE_STAGES } from "@/lib/stages";
 
@@ -21,24 +22,41 @@ export default async function WebsitePipelinePage() {
         <p className="mt-1 text-sm text-muted">Website builds from first call to testimonial. Drag a card to move it.</p>
       </div>
       <FigureRow cols={3}>
-        <Figure label="Pipeline value" value={formatCurrency(fin.pipelineValue.total)} sub="Remaining on jobs in progress" />
-        <Figure label="Outstanding" value={formatCurrency(fin.outstanding.total)} sub="Finished, not paid yet" />
+        <Figure
+          label="Pipeline value"
+          value={formatCurrency(fin.pipelineValue.total)}
+          sub="Remaining on jobs in progress"
+          extra={<RevenueBreakdown items={pipelineItems(fin.pipelineValue.lines, months)} />}
+        />
+        <Figure
+          label="Outstanding"
+          value={formatCurrency(fin.outstanding.total)}
+          sub="Finished or renewal due, not paid yet"
+          extra={<RevenueBreakdown items={outstandingItems(fin.outstanding.lines, months, maintenancePayments)} />}
+        />
         <Figure
           label={`Revenue in ${monthName}`}
           value={formatCurrency(fin.revenueThisMonth.total)}
           sub="Deposits, final payments + maintenance"
           extra={<RevenueBreakdown items={revenueItemsForMonth(websiteProjects, months, now.getFullYear(), now.getMonth(), maintenancePayments)} />}
         />
-        <Figure label={`Revenue ${new Date().getFullYear()}`} value={formatCurrency(fin.revenueThisYear.total)} />
+        <Figure
+          label={`Revenue ${now.getFullYear()}`}
+          value={formatCurrency(fin.revenueThisYear.total)}
+          sub="Deposits, final payments + maintenance"
+          extra={<RevenueBreakdown items={revenueItemsInYear(websiteProjects, months, now.getFullYear(), maintenancePayments)} />}
+        />
         <Figure
           label="Maintenance MRR"
           value={`${formatCurrency(fin.monthlyMaintenance.total)}/mo`}
           sub={`${fin.monthlyMaintenance.lines.length} monthly client${fin.monthlyMaintenance.lines.length === 1 ? "" : "s"}`}
+          extra={<RevenueBreakdown items={mrrItems(fin.monthlyMaintenance.lines)} />}
         />
         <Figure
           label="Yearly maintenance"
           value={`${formatCurrency(fin.annualMaintenance.total)}/yr`}
           sub={`${fin.annualMaintenance.lines.length} yearly clients · move to monthly at renewal`}
+          extra={<RevenueBreakdown items={yearlyItems(fin.annualMaintenance.lines, maintenancePayments)} />}
         />
       </FigureRow>
       <KanbanBoard
