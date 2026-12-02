@@ -94,12 +94,15 @@ function collectRevenueItems(
           );
         }
       }
-      for (const pay of payments) {
-        if (pay.project_id === project.id && matchesDate(parseDate(pay.paid_at))) {
-          add(project, "Yearly maintenance payment", pay.amount);
-        }
-      }
       const start = billingOf(project) === "monthly" ? monthlyStart(project) : null;
+      for (const pay of payments) {
+        if (pay.project_id !== project.id || !matchesDate(parseDate(pay.paid_at))) continue;
+        // Once a client is on monthly billing, their monthly fee is the
+        // maintenance income — a yearly payment logged from that month on
+        // would double count it. Yearly payments from before the switch stay.
+        if (start && pay.paid_at.slice(0, 7) >= start.slice(0, 7)) continue;
+        add(project, "Yearly maintenance payment", pay.amount);
+      }
       if (start) {
         const now = new Date();
         const d = parseDate(start);
