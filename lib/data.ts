@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import type { AdSpend, MaintenancePayment, Project, SalesMonth } from "./types";
+import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "./types";
 
 export async function loadCrmData() {
   const supabase = await createClient();
-  const [{ data }, { data: monthRows }, { data: adRows }, { data: payRows }] = await Promise.all([
+  const [{ data }, { data: monthRows }, { data: adRows }, { data: payRows }, { data: wageRows }] = await Promise.all([
     supabase
       .from("projects")
       .select("*")
@@ -11,6 +11,7 @@ export async function loadCrmData() {
     supabase.from("sales_call_months").select("*"),
     supabase.from("ad_spend").select("*"),
     supabase.from("maintenance_payments").select("*"),
+    supabase.from("director_pay").select("*"),
   ]);
 
   const projects = ((data ?? []) as Project[]).map((p) => ({
@@ -24,6 +25,7 @@ export async function loadCrmData() {
     months,
     adSpend: (adRows ?? []) as AdSpend[],
     maintenancePayments: (payRows ?? []) as MaintenancePayment[],
+    directorPay: (wageRows ?? []) as DirectorPay[],
     websiteProjects: projects.filter((p) => p.client_type !== "sales_system"),
     salesProjects: projects.filter((p) => p.client_type === "sales_system"),
   };

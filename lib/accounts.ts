@@ -7,7 +7,7 @@ import { lastMonths } from "./analytics";
 import { expenseTotal, hasExpenseData } from "./expenses";
 import { revenueForMonth } from "./finance";
 import { getPilotStatus } from "./sales";
-import type { AdSpend, MaintenancePayment, Project, SalesMonth } from "./types";
+import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "./types";
 
 export const CORPORATION_TAX = 0.125; // Irish trading rate
 export const EMPLOYER_PRSI = 0.1125; // approx. employer PRSI on director salaries
@@ -25,7 +25,10 @@ export type PnlMonth = {
   income: number;
   expenses: number;
   ads: number;
-  profit: number;
+  wages: number; // taken by directors that month
+  wagesBy: Record<string, number>;
+  profitBeforeWages: number;
+  profit: number; // after expenses, ads and wages
   margin: number | null;
   tracked: boolean; // expenses recorded for this month
 };
@@ -36,6 +39,7 @@ export function monthlyPnl(
   adSpend: AdSpend[],
   payments: MaintenancePayment[],
   n = 12,
+  directorPay: DirectorPay[] = [],
 ): PnlMonth[] {
   return lastMonths(n).map((m) => {
     const rev = revenueForMonth(projects, months, m.year, m.month, payments);
@@ -43,7 +47,13 @@ export function monthlyPnl(
     const tracked = hasExpenseData(m.year, m.month);
     const expenses = tracked ? expenseTotal(m.year, m.month) : 0;
     const ads = adSpendForMonth(adSpend, m.year, m.month).total;
-    const profit = income - expenses - ads;
+    const wagesBy: Record<string, number> = {};
+    for (const w of directorPay) {
+      if (w.month.startsWith(m.key)) wagesBy[w.director] = (wagesBy[w.director] ?? 0) + (w.amount ?? 0);
+    }
+    const wages = Object.values(wagesBy).reduce((s, x) => s + x, 0);
+    const profitBeforeWages = income - expenses - ads;
+    const profit = profitBeforeWages - wages;
     return {
       key: m.key,
       label: new Date(m.year, m.month, 1).toLocaleString("en-IE", { month: "short", year: "2-digit" }),
@@ -54,6 +64,9 @@ export function monthlyPnl(
       income,
       expenses,
       ads,
+      wages,
+      wagesBy,
+      profitBeforeWages,
       profit,
       margin: income > 0 ? profit / income : null,
       tracked,
@@ -69,9 +82,10 @@ export function sumPnl(rows: PnlMonth[]) {
       income: a.income + r.income,
       expenses: a.expenses + r.expenses,
       ads: a.ads + r.ads,
+      wages: a.wages + r.wages,
       profit: a.profit + r.profit,
     }),
-    { sales: 0, web: 0, income: 0, expenses: 0, ads: 0, profit: 0 },
+    { sales: 0, web: 0, income: 0, expenses: 0, ads: 0, wages: 0, profit: 0 },
   );
   return { ...s, margin: s.income > 0 ? s.profit / s.income : null };
 }
@@ -82,7 +96,7 @@ export function sumPnl(rows: PnlMonth[]) {
 export function directorsPay(pnl: PnlMonth[]) {
   const tracked = pnl.filter((r) => r.tracked).slice(-3);
   const avgProfit = tracked.length
-    ? tracked.reduce((s, r) => s + r.profit, 0) / tracked.length
+    ? tracked.reduce((s, r) => s + r.profitBeforeWages, 0) / tracked.length
     : 0;
   const pot = Math.max(0, avgProfit) * (1 - RETAIN_SHARE);
   const grossEach = pot / DIRECTORS.length / (1 + EMPLOYER_PRSI);

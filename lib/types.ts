@@ -78,3 +78,12 @@ export type MaintenancePayment = {
   note: string | null;
   created_at: string;
 };
+
+// Wages a director took in a calendar month (one row per director per month).
+export type DirectorPay = {
+  id: string;
+  month: string; // YYYY-MM-01
+  director: string;
+  amount: number;
+  updated_at: string;
+};

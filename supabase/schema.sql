@@ -145,3 +145,15 @@ create table maintenance_payments (
 alter table maintenance_payments enable row level security;
 create policy "authenticated users can do anything with maintenance_payments"
   on maintenance_payments for all to authenticated using (true) with check (true);
+
+create table director_pay (
+  id uuid primary key default gen_random_uuid(),
+  month date not null,
+  director text not null,
+  amount numeric not null default 0,
+  updated_at timestamptz not null default now(),
+  unique (month, director)
+);
+alter table director_pay enable row level security;
+create policy "authenticated users can do anything with director_pay"
+  on director_pay for all to authenticated using (true) with check (true);

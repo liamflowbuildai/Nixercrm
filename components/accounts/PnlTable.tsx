@@ -11,6 +11,8 @@ export type PnlDetailRow = {
   income: number;
   expenses: number;
   ads: number;
+  wages: number;
+  wagesBy: Record<string, number>;
   profit: number;
   margin: number | null;
   tracked: boolean;
@@ -32,7 +34,7 @@ export function PnlTable({
   total,
 }: {
   rows: PnlDetailRow[];
-  total: Omit<PnlDetailRow, "key" | "incomeItems" | "expenseItems" | "adNote" | "tracked">;
+  total: Omit<PnlDetailRow, "key" | "incomeItems" | "expenseItems" | "adNote" | "tracked" | "wagesBy">;
 }) {
   const [open, setOpen] = useState<string | null>(rows[0]?.key ?? null);
 
@@ -47,6 +49,7 @@ export function PnlTable({
             <th className={th}>Income</th>
             <th className={th}>Expenses</th>
             <th className={th}>Meta ads</th>
+            <th className={th}>Wages</th>
             <th className={th}>Profit</th>
             <th className={th}>Margin</th>
           </tr>
@@ -75,14 +78,19 @@ export function PnlTable({
                   <td className={`${td} text-fg`}>{eur(r.income)}</td>
                   <td className={`${td} text-muted`}>{r.tracked ? eur(r.expenses) : "—"}</td>
                   <td className={`${td} text-muted`}>{r.ads ? eur(r.ads) : "—"}</td>
-                  <td className={`${td} ${!r.tracked ? "text-dim" : r.profit < 0 ? "text-danger" : "text-fg"}`}>
-                    {r.tracked ? signed(r.profit) : "—"}
+                  <td className={`${td} text-muted`}>{r.wages ? eur(r.wages) : "—"}</td>
+                  <td
+                    className={`${td} ${!r.tracked ? "text-dim" : r.profit < 0 ? "text-danger" : "text-fg"}`}
+                    title={r.tracked ? undefined : "No running costs recorded for this month"}
+                  >
+                    {signed(r.profit)}
+                    {!r.tracked && "*"}
                   </td>
                   <td className={`${td} text-muted`}>{r.tracked ? pct(r.margin) : "—"}</td>
                 </tr>
                 {isOpen && (
                   <tr className="border-b border-border-strong bg-surface-1">
-                    <td colSpan={8} className="px-4 pt-3 pb-5">
+                    <td colSpan={9} className="px-4 pt-3 pb-5">
                       <div className="grid gap-8 md:grid-cols-2">
                         <div>
                           <p className="mb-2 flex justify-between text-xs text-dim">
@@ -110,11 +118,12 @@ export function PnlTable({
                         <div>
                           <p className="mb-2 flex justify-between text-xs text-dim">
                             <span>Outgoings</span>
-                            <span className="text-fg">−{eur(r.expenses + r.ads)}</span>
+                            <span className="text-fg">−{eur(r.expenses + r.ads + r.wages)}</span>
                           </p>
-                          {!r.tracked ? (
-                            <p className="text-xs text-dim">Expenses aren&apos;t recorded before October 2026.</p>
-                          ) : (
+                          {!r.tracked && (
+                            <p className="mb-2 text-xs text-dim">Running costs aren&apos;t recorded before October 2026.</p>
+                          )}
+                          {(
                             <ul>
                               {r.expenseItems.map((e) => (
                                 <li key={e.name} className="flex justify-between gap-3 border-b border-border py-1.5">
@@ -131,9 +140,17 @@ export function PnlTable({
                                 </span>
                                 <span className="text-fg">{r.ads ? `−${eur(r.ads)}` : "—"}</span>
                               </li>
+                              {Object.entries(r.wagesBy)
+                                .filter(([, v]) => v > 0)
+                                .map(([name, v]) => (
+                                  <li key={name} className="flex justify-between gap-3 border-b border-border py-1.5">
+                                    <span className="text-muted">Wages: {name}</span>
+                                    <span className="text-fg">−{eur(v)}</span>
+                                  </li>
+                                ))}
                             </ul>
                           )}
-                          {r.tracked && (
+                          {(
                             <p className="mt-3 flex justify-between text-sm font-semibold">
                               <span className="text-fg">Profit</span>
                               <span className={r.profit < 0 ? "text-danger" : "text-fg"}>{signed(r.profit)}</span>
@@ -154,6 +171,7 @@ export function PnlTable({
             <td className={`${td} text-fg`}>{eur(total.income)}</td>
             <td className={`${td} text-fg`}>{eur(total.expenses)}</td>
             <td className={`${td} text-fg`}>{eur(total.ads)}</td>
+            <td className={`${td} text-fg`}>{eur(total.wages)}</td>
             <td className={`${td} text-fg`}>{signed(total.profit)}</td>
             <td className={`${td} text-fg`}>{pct(total.margin)}</td>
           </tr>

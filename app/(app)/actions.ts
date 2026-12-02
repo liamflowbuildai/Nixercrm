@@ -485,3 +485,23 @@ export async function deleteMaintenancePayment(paymentId: string, projectId: str
   revalidatePath("/");
   revalidatePath(`/projects/${projectId}`);
 }
+
+// ---------- Directors' wages (per calendar month) ----------
+
+export async function saveDirectorPay(formData: FormData) {
+  const month = parseMonthKey(optionalString(formData, "month"));
+  if (!month) throw new Error("Pick a month.");
+  const rows = ["Liam", "Paddy"].map((director) => ({
+    month,
+    director,
+    amount: Math.max(0, optionalNumber(formData, `wages_${director}`) ?? 0),
+    updated_at: new Date().toISOString(),
+  }));
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("director_pay")
+    .upsert(rows, { onConflict: "month,director" });
+  if (error) throw new Error(error.message);
+  revalidatePath("/accounts");
+  revalidatePath("/");
+}

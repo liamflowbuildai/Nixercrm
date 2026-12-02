@@ -11,7 +11,8 @@ import {
   monthlyPnl,
   sumPnl,
 } from "@/lib/accounts";
-import type { AdSpend, MaintenancePayment, Project, SalesMonth } from "@/lib/types";
+import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "@/lib/types";
+import { WagesForm } from "@/components/accounts/WagesForm";
 import { expenseTotal, expensesForMonth } from "@/lib/expenses";
 import { adSpendForMonth } from "@/lib/adspend";
 import { PnlTable } from "@/components/accounts/PnlTable";
@@ -29,22 +30,29 @@ export function AccountsView({
   months,
   adSpend,
   maintenancePayments,
+  directorPay = [],
 }: {
   projects: Project[];
   months: SalesMonth[];
   adSpend: AdSpend[];
   maintenancePayments: MaintenancePayment[];
+  directorPay?: DirectorPay[];
 }) {
   const now = new Date();
-  const pnl = monthlyPnl(projects, months, adSpend, maintenancePayments, 12);
+  const pnl = monthlyPnl(projects, months, adSpend, maintenancePayments, 12, directorPay);
   const thisYear = pnl.filter((r) => r.year === now.getFullYear());
-  const tracked = thisYear.filter((r) => r.tracked);
   const ytd = sumPnl(thisYear);
-  const trackedSum = sumPnl(tracked);
-  const trackedLabel = tracked.length
-    ? `${tracked[0].label.split(" ")[0]}–${tracked[tracked.length - 1].label.split(" ")[0]}`
-    : "";
-  const ct = corporationTaxSetAside(trackedSum.profit);
+  const ct = corporationTaxSetAside(ytd.profit);
+  const year = now.getFullYear();
+  const untrackedMonths = thisYear.filter((r) => !r.tracked && r.income > 0).length;
+  const wagesByDirector = DIRECTORS.map((d) => ({
+    name: d,
+    total: thisYear.reduce((s, r) => s + (r.wagesBy[d] ?? 0), 0),
+  }));
+  const monthKey = `${year}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const thisMonthWages = Object.fromEntries(
+    DIRECTORS.map((d) => [d, directorPay.find((w) => w.month.startsWith(monthKey) && w.director === d)?.amount ?? 0]),
+  );
   const pay = directorsPay(pnl);
   const ads = adPerformance(projects, months, adSpend, 6);
   const rolling12 = sumPnl(pnl).income;
@@ -64,28 +72,43 @@ export function AccountsView({
         </p>
       </div>
 
-      <FigureRow cols={4}>
-        <Figure
-          label={`Income ${now.getFullYear()}`}
-          value={eur(ytd.income)}
-          sub={`Sales ${eur(ytd.sales)} · Web ${eur(ytd.web)}`}
-        />
-        <Figure
-          label={tracked.length ? `Costs ${trackedLabel}` : "Costs"}
-          value={eur(trackedSum.expenses + trackedSum.ads)}
-          sub={`Expenses ${eur(trackedSum.expenses)} · Meta ${eur(trackedSum.ads)}`}
-        />
-        <Figure
-          label={tracked.length ? `Profit ${trackedLabel}` : "Profit"}
-          value={signed(trackedSum.profit)}
-          sub={`${pct(trackedSum.margin)} margin · costs tracked from Oct`}
-        />
-        <Figure
-          label="Corporation tax to set aside"
-          value={eur(ct)}
-          sub={`${CORPORATION_TAX * 100}% of profit kept in the company`}
-        />
-      </FigureRow>
+      <div>
+        <h2 className="mb-4 text-lg font-semibold text-fg">{year} so far</h2>
+        <FigureRow cols={5}>
+          <Figure
+            label={`Income ${year}`}
+            value={eur(ytd.income)}
+            sub={`Sales ${eur(ytd.sales)} · Web ${eur(ytd.web)}`}
+          />
+          <Figure
+            label={`Expenses ${year}`}
+            value={eur(ytd.expenses + ytd.ads)}
+            sub={`Running costs ${eur(ytd.expenses)} · Meta ${eur(ytd.ads)}`}
+          />
+          <Figure
+            label={`Wages ${year}`}
+            value={eur(ytd.wages)}
+            sub={wagesByDirector.map((d) => `${d.name} ${eur(d.total)}`).join(" · ")}
+          />
+          <Figure
+            label={`Profit ${year}`}
+            value={signed(ytd.profit)}
+            sub={`${pct(ytd.margin)} margin, after expenses and wages`}
+          />
+          <Figure
+            label="Corporation tax to set aside"
+            value={eur(ct)}
+            sub={`${CORPORATION_TAX * 100}% of ${year} profit`}
+          />
+        </FigureRow>
+        {untrackedMonths > 0 && (
+          <p className="mt-3 text-xs text-danger">
+            ⚠ Running costs are only recorded from October, so {untrackedMonths} earlier month
+            {untrackedMonths === 1 ? "" : "s"} count no costs and {year} profit reads higher than it was. Give
+            Claude your January–September costs (or a Revolut export) to make it exact.
+          </p>
+        )}
+      </div>
 
       <Section title="Monthly profit & loss">
         <PnlTable
@@ -102,6 +125,8 @@ export function AccountsView({
                 income: r.income,
                 expenses: r.expenses,
                 ads: r.ads,
+                wages: r.wages,
+                wagesBy: r.wagesBy,
                 profit: r.profit,
                 margin: r.margin,
                 tracked: r.tracked,
@@ -123,12 +148,26 @@ export function AccountsView({
                     : "(not entered)",
               };
             })}
-          total={{ label: trackedLabel || "Tracked", ...trackedSum }}
+          total={{ label: `${year} total`, ...ytd }}
         />
         <p className="mt-3 text-xs text-dim">
-          Expenses are tracked from October 2026, so profit shows from then. Earlier months show income only.
+          Click a month to see its income and outgoings. Running costs are recorded from October 2026; profit
+          marked * is for a month with no running costs recorded.
           Income: cash in for websites and maintenance, held calls and onboarding for sales clients.
         </p>
+      </Section>
+
+      <Section title="Wages taken">
+        <WagesForm
+          monthKey={monthKey}
+          current={thisMonthWages}
+          history={pnl
+            .filter((r) => r.wages > 0)
+            .slice()
+            .reverse()
+            .map((r) => ({ label: r.label, wagesBy: r.wagesBy, total: r.wages }))}
+          directors={DIRECTORS}
+        />
       </Section>
 
       <Section title="What you can pay yourselves">
