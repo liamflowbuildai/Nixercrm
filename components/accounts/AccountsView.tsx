@@ -111,9 +111,8 @@ export function AccountsView({
         </FigureRow>
         {untrackedMonths > 0 && (
           <p className="mt-3 text-xs text-danger">
-            ⚠ Running costs are only recorded from October, so {untrackedMonths} earlier month
-            {untrackedMonths === 1 ? "" : "s"} count no costs and {year} profit reads higher than it was. Give
-            Claude your January–September costs (or a Revolut export) to make it exact.
+            ⚠ Running costs are recorded from March 2026 (when the business account opened), so{" "}
+            {untrackedMonths} earlier month{untrackedMonths === 1 ? "" : "s"} with income count no costs.
           </p>
         )}
       </div>
@@ -147,7 +146,7 @@ export function AccountsView({
                 })),
                 expenseItems: r.tracked
                   ? expensesForMonth(r.year, r.month)
-                      .map((e) => ({ name: e.name, amount: e.amount, oneOff: !e.recurring }))
+                      .map((e) => ({ name: e.name, amount: e.amount, oneOff: !!e.oneOff }))
                       .sort((a, b) => b.amount - a.amount)
                   : [],
                 adNote: ad.fromMeta
@@ -162,8 +161,8 @@ export function AccountsView({
           total={{ label: `${year} total`, ...ytd }}
         />
         <p className="mt-3 text-xs text-dim">
-          Click a month to see its income and outgoings. Running costs are recorded from October 2026; profit
-          marked * is for a month with no running costs recorded.
+          Click a month to see its income and outgoings. Running costs come from the Revolut statement from
+          March 2026; this month&apos;s are an estimate from last month&apos;s subscriptions until the next statement.
           Income: cash in for websites and maintenance, held calls and onboarding for sales clients.
         </p>
       </Section>

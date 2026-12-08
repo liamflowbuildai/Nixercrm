@@ -94,7 +94,7 @@ export function MonthMoney({
                 <li key={e.name} className="flex justify-between gap-4 py-0.5 text-xs">
                   <span className="text-dim">
                     {e.name}
-                    {!e.recurring && " (one-off)"}
+                    {e.oneOff && " (one-off)"}
                   </span>
                   <span className="text-muted">{formatCurrency(e.amount)}</span>
                 </li>

@@ -124,7 +124,7 @@ export function PnlTable({
                             <span className="text-fg">−{eur(r.expenses + r.ads + r.wages)}</span>
                           </p>
                           {!r.tracked && (
-                            <p className="mb-2 text-xs text-dim">Running costs aren&apos;t recorded before October 2026.</p>
+                            <p className="mb-2 text-xs text-dim">Running costs aren&apos;t recorded before March 2026, when the business account opened.</p>
                           )}
                           {(
                             <ul>
