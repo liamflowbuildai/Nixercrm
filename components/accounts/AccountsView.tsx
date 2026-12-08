@@ -13,10 +13,12 @@ import {
   corporationTaxSetAside,
   directorsPay,
   monthlyPnl,
+  salesWonByMonth,
   sumPnl,
 } from "@/lib/accounts";
 import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "@/lib/types";
 import { WagesForm } from "@/components/accounts/WagesForm";
+import { SalesWonChart } from "@/components/accounts/SalesWonChart";
 import { StripePanel } from "@/components/accounts/StripePanel";
 import type { StripeSummary } from "@/lib/stripe";
 import { expenseTotal, expensesForMonth } from "@/lib/expenses";
@@ -53,6 +55,8 @@ export function AccountsView({
   const thisYear = pnl.filter((r) => r.year === now.getFullYear());
   const ytd = sumPnl(thisYear);
   const ct = corporationTaxSetAside(ytd.profit);
+  const won = salesWonByMonth(projects, months, 12);
+  const bestWon = won.reduce((best, m) => (m.web + m.sales > best.web + best.sales ? m : best), won[0]);
   const year = now.getFullYear();
   const untrackedMonths = thisYear.filter((r) => !r.tracked && r.income > 0).length;
   const wagesByDirector = DIRECTORS.map((d) => ({
@@ -122,6 +126,44 @@ export function AccountsView({
           </p>
         )}
       </div>
+
+      <Section title="Sales won">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <div className="flex flex-col gap-6">
+            <FigureRow cols={3}>
+              <Figure
+                label={`Won in ${won[won.length - 1].label}`}
+                value={eur(won[won.length - 1].web + won[won.length - 1].sales)}
+                sub={`${won[won.length - 1].deals.length} project${won[won.length - 1].deals.length === 1 ? "" : "s"}`}
+              />
+              <Figure
+                label={`Won in ${won[won.length - 2].label}`}
+                value={eur(won[won.length - 2].web + won[won.length - 2].sales)}
+                sub={`${won[won.length - 2].deals.length} project${won[won.length - 2].deals.length === 1 ? "" : "s"}`}
+              />
+              <Figure label="Best month" value={eur(bestWon.web + bestWon.sales)} sub={bestWon.label} />
+            </FigureRow>
+            <ul className="flex flex-col text-sm">
+              {won
+                .slice()
+                .reverse()
+                .filter((m) => m.deals.length)
+                .slice(0, 4)
+                .map((m) => (
+                  <li key={m.key} className="border-b border-border py-2">
+                    <span className="text-muted">{m.label}: </span>
+                    <span className="text-fg">
+                      {m.deals.map((d) => `${d.project.name} ${eur(d.value)}`).join(" · ")}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+          <Panel title="Project value won per month" sub="Full price, counted in the month the client signed (deposit paid)">
+            <SalesWonChart data={won.map(({ key, label, web, sales }) => ({ key, label, web, sales }))} />
+          </Panel>
+        </div>
+      </Section>
 
       <Section title="Monthly profit & loss">
         <PnlTable

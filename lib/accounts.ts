@@ -184,3 +184,39 @@ export function adPerformance(
     };
   });
 }
+
+// ---------- Sales won: project value by the month the client signed ----------
+
+export type WonDeal = { project: Project; value: number; date: string };
+
+// Signed = deposit paid (or paid in full if there was no deposit). Sales
+// System clients count their projected value when onboarding is paid.
+export function wonDeals(projects: Project[], months: SalesMonth[]): WonDeal[] {
+  const out: WonDeal[] = [];
+  for (const p of projects) {
+    if (p.stage === "lost" || p.stage === "ss_lost") continue;
+    if (p.client_type === "sales_system") {
+      if (p.onboarding_paid_at) {
+        out.push({ project: p, value: getPilotStatus(p, months).projectedValue, date: p.onboarding_paid_at.slice(0, 10) });
+      }
+      continue;
+    }
+    const date = p.deposit_paid_at ?? p.invoice_paid_at;
+    if (date && (p.budget_amount ?? 0) > 0) out.push({ project: p, value: p.budget_amount ?? 0, date: date.slice(0, 10) });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function salesWonByMonth(projects: Project[], months: SalesMonth[], n = 12) {
+  const deals = wonDeals(projects, months);
+  return lastMonths(n).map((m) => {
+    const inMonth = deals.filter((d) => d.date.startsWith(m.key));
+    return {
+      key: m.key,
+      label: m.label,
+      web: inMonth.filter((d) => d.project.client_type !== "sales_system").reduce((s, d) => s + d.value, 0),
+      sales: inMonth.filter((d) => d.project.client_type === "sales_system").reduce((s, d) => s + d.value, 0),
+      deals: inMonth,
+    };
+  });
+}
