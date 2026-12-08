@@ -17,7 +17,8 @@ const ALIASES: Array<{ customer: string; client: string }> = [
   { customer: "smith & associates", client: "smith" },
 ];
 
-// Stripe customers Liam is handling outside the CRM.
+// Stripe customers on hold: postponed to the end of the year (not lost, not
+// being chased now). Their open invoices are left out of "owed" and checks.
 const IGNORE = ["pink lady", "irish credit management"];
 
 type StripeInvoice = {
