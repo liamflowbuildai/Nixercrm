@@ -50,7 +50,7 @@ export function DashboardView({
   months: SalesMonth[];
   adSpend?: AdSpend[];
   payments?: MaintenancePayment[];
-  meta?: { connected: boolean; error: string | null };
+  meta?: { connected: boolean; error: string | null; daysLeft?: number | null };
   range: RangeValue;
 }) {
   const websiteProjects = projects.filter((p) => p.client_type !== "sales_system");

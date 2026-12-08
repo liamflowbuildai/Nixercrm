@@ -4,7 +4,15 @@
 // nothing and the manual €/day box is used instead. Server-only: the token
 // never reaches the browser.
 
-const API_VERSION = process.env.META_API_VERSION || "v24.0";
+const API_VERSION = process.env.META_API_VERSION || "v27.0";
+
+// The current token is a long-lived user token that expires; set
+// META_TOKEN_EXPIRES (YYYY-MM-DD) so the dashboard can warn before it does.
+export function metaTokenDaysLeft(): number | null {
+  const exp = process.env.META_TOKEN_EXPIRES;
+  if (!exp) return null;
+  return Math.ceil((new Date(`${exp}T00:00:00`).getTime() - Date.now()) / 86_400_000);
+}
 
 export type MetaSpend = {
   connected: boolean;

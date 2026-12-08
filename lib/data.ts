@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { fetchMetaSpend } from "./meta";
+import { fetchMetaSpend, metaTokenDaysLeft } from "./meta";
 import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "./types";
 
 export async function loadCrmData() {
@@ -42,7 +42,7 @@ export async function loadCrmData() {
     projects,
     months,
     adSpend,
-    meta: { connected: meta.connected, error: meta.error, currency: meta.currency },
+    meta: { connected: meta.connected, error: meta.error, currency: meta.currency, daysLeft: metaTokenDaysLeft() },
     maintenancePayments: (payRows ?? []) as MaintenancePayment[],
     directorPay: (wageRows ?? []) as DirectorPay[],
     websiteProjects: projects.filter((p) => p.client_type !== "sales_system"),

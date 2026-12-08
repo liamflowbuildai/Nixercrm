@@ -34,7 +34,7 @@ export function MonthMoney({
   ad: MonthAdSpend;
   prevLabel: string;
   prevProfit: number | null;
-  meta?: { connected: boolean; error: string | null };
+  meta?: { connected: boolean; error: string | null; daysLeft?: number | null };
 }) {
   const outgoings = expenses + ad.total;
   const profit = revenue - outgoings;
@@ -161,6 +161,11 @@ export function MonthMoney({
           ? "Real spend comes from Meta automatically (updates hourly). The €/day is only used to estimate the rest of this month."
           : "Daily × days in the month until you enter the actual total from Meta."}
         {meta.error && <span className="block text-danger">⚠ Meta connection error: {meta.error}</span>}
+        {meta.daysLeft != null && meta.daysLeft <= 14 && (
+          <span className="block text-danger">
+            ⚠ Meta access token {meta.daysLeft <= 0 ? "has expired" : `expires in ${meta.daysLeft} days`}. Ask Claude to renew it.
+          </span>
+        )}
       </p>
     </div>
   );
