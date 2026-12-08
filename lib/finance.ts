@@ -68,6 +68,7 @@ export type RevenueItem = {
   source: string;
   amount: number;
   recurring?: boolean; // monthly maintenance or a retainer (MRR)
+  date: string; // YYYY-MM-DD the money counts on (1st of the month for monthly items)
 };
 
 function collectRevenueItems(
@@ -77,15 +78,15 @@ function collectRevenueItems(
   payments: MaintenancePayment[] = [],
 ): RevenueItem[] {
   const items: RevenueItem[] = [];
-  const add = (project: Project, source: string, amount: number, recurring = false) => {
-    if (amount > 0) items.push({ project, source, amount, recurring });
+  const add = (project: Project, source: string, amount: number, date: string, recurring = false) => {
+    if (amount > 0) items.push({ project, source, amount, recurring, date: date.slice(0, 10) });
   };
 
   for (const project of projects) {
     if (isWebsite(project)) {
       if (project.deposit_paid_at && project.deposit_amount) {
         if (matchesDate(parseDate(project.deposit_paid_at))) {
-          add(project, "Deposit", project.deposit_amount);
+          add(project, "Deposit", project.deposit_amount, project.deposit_paid_at);
         }
       }
       if (project.invoice_paid_at) {
@@ -96,6 +97,7 @@ function collectRevenueItems(
               ? "Final payment"
               : "Final payment (no deposit recorded, so full budget)",
             (project.budget_amount ?? 0) - (project.deposit_amount ?? 0),
+            project.invoice_paid_at,
           );
         }
       }
@@ -106,7 +108,7 @@ function collectRevenueItems(
         // maintenance income — a yearly payment logged from that month on
         // would double count it. Yearly payments from before the switch stay.
         if (start && pay.paid_at.slice(0, 7) >= start.slice(0, 7)) continue;
-        add(project, "Yearly maintenance payment", pay.amount);
+        add(project, "Yearly maintenance payment", pay.amount, pay.paid_at);
       }
       if (start) {
         const now = new Date();
@@ -118,6 +120,7 @@ function collectRevenueItems(
               project,
               "Monthly maintenance (assumed paid)",
               monthlyMaintenanceIn(project, d.getFullYear(), d.getMonth()),
+              `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`,
               true,
             );
           }
@@ -127,15 +130,15 @@ function collectRevenueItems(
     } else {
       if (project.onboarding_paid_at && project.onboarding_fee) {
         if (matchesDate(parseDate(project.onboarding_paid_at))) {
-          add(project, "Onboarding fee", project.onboarding_fee);
+          add(project, "Onboarding fee", project.onboarding_fee, project.onboarding_paid_at);
         }
       }
       for (const m of months) {
         if (m.project_id !== project.id) continue;
         if (matchesDate(parseDate(m.month))) {
           const calls = (m.calls_held ?? 0) * (project.price_per_call ?? 0);
-          add(project, `${m.calls_held} calls held${m.paid_at ? "" : " (not paid yet)"}`, calls);
-          add(project, "Retainer", m.retainer_amount ?? 0, true);
+          add(project, `${m.calls_held} calls held${m.paid_at ? "" : " (not paid yet)"}`, calls, m.month);
+          add(project, "Retainer", m.retainer_amount ?? 0, m.month, true);
         }
       }
     }

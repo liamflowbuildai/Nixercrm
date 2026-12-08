@@ -1,0 +1,112 @@
+// Bank check: client payments on the Revolut "Main" statement (6 Mar – 8 Dec
+// 2026) laid against the payments the CRM has recorded, to find wrong dates,
+// missing payments and payments the CRM counts that never reached the bank.
+import { revenueItemsForPeriod, type RevenueItem } from "./finance";
+import type { MaintenancePayment, Project, SalesMonth } from "./types";
+
+export const STATEMENT_FROM = "2026-03-06";
+export const STATEMENT_TO = "2026-12-08";
+
+type BankPayment = { date: string; from: string; amount: number; keys: string[]; ref?: string };
+
+// "Money added" (client payments) from the statement.
+export const BANK_PAYMENTS: BankPayment[] = [
+  { date: "2026-07-22", from: "Niall Smith Architects Ltd", amount: 750, keys: ["niall", "smith"], ref: "Inv-11 website deposit" },
+  { date: "2026-08-04", from: "Rackzz Pool Hall Ltd", amount: 1000, keys: ["rackz"] },
+  { date: "2026-08-18", from: "Rackzz Pool Hall Ltd", amount: 500, keys: ["rackz"] },
+  { date: "2026-08-31", from: "Artlana Consultancy Ltd", amount: 1500, keys: ["artlana"] },
+  { date: "2026-08-31", from: "Artlana Consultancy Ltd", amount: 400, keys: ["artlana"] },
+  { date: "2026-09-22", from: "Niall Smith Architects Ltd", amount: 750, keys: ["niall", "smith"], ref: "Inv 21 balance of website" },
+  { date: "2026-09-27", from: "Heffmech Ltd", amount: 500, keys: ["heffmech"] },
+  { date: "2026-10-08", from: "Heffmech Ltd", amount: 500, keys: ["heffmech"] },
+  { date: "2026-10-13", from: "Joseph and Marie Warren", amount: 350, keys: ["warren"] },
+  { date: "2026-10-16", from: "Joseph and Marie Warren", amount: 375, keys: ["warren"] },
+  { date: "2026-10-27", from: "Niall Smith Architects Ltd", amount: 50, keys: ["niall", "smith"] },
+  { date: "2026-11-17", from: "D + S Memorials Ltd (Clarkes Memorial)", amount: 625, keys: ["clarke"] },
+  { date: "2026-11-24", from: "Darragh Matthews", amount: 750, keys: ["darragh"] },
+];
+
+// Transfers in from the Revolut "Euro" account (not client payments).
+export const EURO_TRANSFERS = [
+  { date: "2026-03-21", amount: 533.19 },
+  { date: "2026-03-22", amount: 296.8 },
+  { date: "2026-03-29", amount: 242.8 },
+  { date: "2026-04-14", amount: 745.0 },
+  { date: "2026-04-30", amount: 533.19 },
+  { date: "2026-05-23", amount: 533.19 },
+  { date: "2026-07-12", amount: 533.19 },
+];
+
+// Clients who paid cash (into personal accounts), per Liam.
+const CASH_KEYS = ["rf electrical", "finnegan", "rona", "prestige", "barber"];
+
+const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
+const isClient = (p: Project, keys: string[]) =>
+  keys.some((k) => lc(p.name).includes(k) || lc(p.client_name).includes(k));
+const days = (a: string, b: string) =>
+  Math.abs(new Date(`${a}T00:00:00`).getTime() - new Date(`${b}T00:00:00`).getTime()) / 86_400_000;
+
+export type BankCheck = {
+  matched: Array<{ bank: BankPayment; crm: RevenueItem; sameMonth: boolean }>;
+  bankOnly: BankPayment[];
+  crmOnly: Array<{ crm: RevenueItem; why: "cash" | "assumed" | "before-statement" | "missing" }>;
+  totals: { bank: number; crm: number };
+};
+
+export function bankCheck(
+  projects: Project[],
+  months: SalesMonth[],
+  payments: MaintenancePayment[],
+): BankCheck {
+  const crm = revenueItemsForPeriod(
+    projects,
+    months,
+    (d) => d.getFullYear() === 2026 && d <= new Date(`${STATEMENT_TO}T23:59:59`),
+    payments,
+  ).sort((a, b) => a.date.localeCompare(b.date));
+
+  const used = new Set<RevenueItem>();
+  const matched: BankCheck["matched"] = [];
+  const bankOnly: BankPayment[] = [];
+
+  for (const bank of BANK_PAYMENTS) {
+    const candidates = crm
+      .filter((i) => !used.has(i) && isClient(i.project, bank.keys) && Math.abs(i.amount - bank.amount) < 1)
+      .sort((a, b) => {
+        // Prefer a CRM entry in the same month, then the nearest date.
+        const sameA = a.date.slice(0, 7) === bank.date.slice(0, 7) ? 0 : 1;
+        const sameB = b.date.slice(0, 7) === bank.date.slice(0, 7) ? 0 : 1;
+        return sameA - sameB || days(a.date, bank.date) - days(b.date, bank.date);
+      });
+    const hit = candidates[0];
+    if (hit) {
+      used.add(hit);
+      matched.push({ bank, crm: hit, sameMonth: hit.date.slice(0, 7) === bank.date.slice(0, 7) });
+    } else {
+      bankOnly.push(bank);
+    }
+  }
+
+  const crmOnly: BankCheck["crmOnly"] = crm
+    .filter((i) => !used.has(i))
+    .map((i) => ({
+      crm: i,
+      why: CASH_KEYS.some((k) => lc(i.project.name).includes(k) || lc(i.project.client_name).includes(k))
+        ? ("cash" as const)
+        : i.source.includes("assumed")
+          ? ("assumed" as const)
+          : i.date < STATEMENT_FROM
+            ? ("before-statement" as const)
+            : ("missing" as const),
+    }));
+
+  return {
+    matched,
+    bankOnly,
+    crmOnly,
+    totals: {
+      bank: BANK_PAYMENTS.reduce((s, b) => s + b.amount, 0),
+      crm: crm.reduce((s, i) => s + i.amount, 0),
+    },
+  };
+}

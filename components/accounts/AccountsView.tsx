@@ -20,6 +20,8 @@ import { WagesForm } from "@/components/accounts/WagesForm";
 import { expenseTotal, expensesForMonth } from "@/lib/expenses";
 import { adSpendForMonth } from "@/lib/adspend";
 import { PnlTable } from "@/components/accounts/PnlTable";
+import { BankCheckPanel } from "@/components/accounts/BankCheckPanel";
+import { bankCheck } from "@/lib/bank";
 import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { formatCurrency } from "@/lib/format";
 
@@ -165,6 +167,10 @@ export function AccountsView({
           March 2026; this month&apos;s are an estimate from last month&apos;s subscriptions until the next statement.
           Income: cash in for websites and maintenance, held calls and onboarding for sales clients.
         </p>
+      </Section>
+
+      <Section title="Bank check">
+        <BankCheckPanel check={bankCheck(projects, months, maintenancePayments)} />
       </Section>
 
       <Section title="Wages taken">
