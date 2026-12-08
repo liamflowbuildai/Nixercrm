@@ -1,6 +1,6 @@
 import { stageIndex } from "./stages";
 import { getPilotStatus, isLiveSalesClient } from "./sales";
-import { billingOf, hasActiveMaintenance, monthlyMaintenanceIn, monthlyStart, yearlyStatus } from "./maintenance";
+import { billingOf, coveredMonthLabel, hasActiveMaintenance, isMonthlyPayment, unpaidMonths, yearlyStatus } from "./maintenance";
 import type { MaintenancePayment, Project, SalesMonth } from "./types";
 
 const PROJECT_COMPLETE_INDEX = stageIndex("project_complete");
@@ -8,6 +8,7 @@ const PROJECT_COMPLETE_INDEX = stageIndex("project_complete");
 export type FinancialLine = {
   project: Project;
   amount: number;
+  note?: string;
 };
 
 export type FinancialBreakdown = {
@@ -27,10 +28,10 @@ export type FinancialSummary = {
 };
 
 function toBreakdown(
-  rawLines: Array<{ project: Project; amount: number | null | undefined }>,
+  rawLines: Array<{ project: Project; amount: number | null | undefined; note?: string }>,
 ): FinancialBreakdown {
   const lines = rawLines
-    .map(({ project, amount }) => ({ project, amount: amount ?? 0 }))
+    .map(({ project, amount, note }) => ({ project, amount: amount ?? 0, note }))
     .filter((line) => line.amount > 0)
     .sort((a, b) => b.amount - a.amount);
 
@@ -101,31 +102,17 @@ function collectRevenueItems(
           );
         }
       }
-      const start = billingOf(project) === "monthly" ? monthlyStart(project) : null;
+      // Maintenance counts only when a payment is recorded (no assuming).
       for (const pay of payments) {
         if (pay.project_id !== project.id || !matchesDate(parseDate(pay.paid_at))) continue;
-        // Once a client is on monthly billing, their monthly fee is the
-        // maintenance income — a yearly payment logged from that month on
-        // would double count it. Yearly payments from before the switch stay.
-        if (start && pay.paid_at.slice(0, 7) >= start.slice(0, 7)) continue;
-        add(project, "Yearly maintenance payment", pay.amount, pay.paid_at);
-      }
-      if (start) {
-        const now = new Date();
-        const d = parseDate(start);
-        d.setDate(1);
-        while (d <= now) {
-          if (matchesDate(d)) {
-            add(
-              project,
-              "Monthly maintenance (assumed paid)",
-              monthlyMaintenanceIn(project, d.getFullYear(), d.getMonth()),
-              `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`,
-              true,
-            );
-          }
-          d.setMonth(d.getMonth() + 1);
-        }
+        const monthly = isMonthlyPayment(pay);
+        add(
+          project,
+          monthly ? `Monthly maintenance: ${coveredMonthLabel(pay)}` : "Yearly maintenance payment",
+          pay.amount,
+          pay.paid_at,
+          monthly,
+        );
       }
     } else {
       if (project.onboarding_paid_at && project.onboarding_fee) {
@@ -268,7 +255,17 @@ export function computeFinancialSummary(
           billingOf(p) === "yearly" &&
           yearlyStatus(p, payments, now).overdue,
       )
-      .map((p) => ({ project: p, amount: p.maintenance_fee })),
+      .map((p) => ({ project: p, amount: p.maintenance_fee, note: "Yearly maintenance renewal overdue" })),
+    // Monthly maintenance months with no payment recorded.
+    ...projects
+      .filter((p) => hasActiveMaintenance(p) && billingOf(p) === "monthly")
+      .flatMap((p) =>
+        unpaidMonths(p, payments, now).map((m) => ({
+          project: p,
+          amount: (p.maintenance_fee ?? 0) / 12,
+          note: `Monthly maintenance not paid: ${m}`,
+        })),
+      ),
   ]);
 
   const revenueThisYear = toBreakdown(
@@ -310,4 +307,33 @@ export function computeFinancialSummary(
     monthlyMaintenance,
     annualMaintenance,
   };
+}
+
+// One line per client for revenue breakdowns: their total, split into project
+// money (deposits, final payments, onboarding, calls) and maintenance/retainer.
+export function byClient(items: RevenueItem[]): RevenueItem[] {
+  const groups = new Map<string, { project: Project; work: number; upkeep: number; date: string }>();
+  for (const i of items) {
+    const g = groups.get(i.project.id) ?? { project: i.project, work: 0, upkeep: 0, date: i.date };
+    const isUpkeep = /maintenance|retainer/i.test(i.source);
+    if (isUpkeep) g.upkeep += i.amount;
+    else g.work += i.amount;
+    if (i.date > g.date) g.date = i.date;
+    groups.set(i.project.id, g);
+  }
+  const eur = (n: number) =>
+    new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  return [...groups.values()]
+    .map((g) => {
+      const workLabel = g.project.client_type === "sales_system" ? "Onboarding & calls" : "Project";
+      const upkeepLabel = g.project.client_type === "sales_system" ? "Retainer" : "Maintenance";
+      const source =
+        g.work > 0 && g.upkeep > 0
+          ? `${workLabel} ${eur(g.work)} · ${upkeepLabel} ${eur(g.upkeep)}`
+          : g.upkeep > 0
+            ? upkeepLabel
+            : workLabel;
+      return { project: g.project, amount: g.work + g.upkeep, source, date: g.date, recurring: g.work === 0 };
+    })
+    .sort((a, b) => b.amount - a.amount);
 }

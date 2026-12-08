@@ -83,3 +83,59 @@ export function yearlyStatus(
     lastPayment,
   };
 }
+
+// A payment covering about a month (monthly maintenance) rather than a year.
+export function isMonthlyPayment(pay: MaintenancePayment): boolean {
+  if (!pay.covers_until) return false;
+  const span =
+    (parseDate(pay.covers_until).getTime() - parseDate(pay.paid_at).getTime()) / 86_400_000;
+  return span < 45;
+}
+
+const monthName = (key: string) =>
+  new Date(`${key}-01T00:00:00`).toLocaleString("en-IE", { month: "short", year: "numeric" });
+
+// The month a monthly payment is for (its "covers until" month).
+export function coveredMonthKey(pay: MaintenancePayment): string {
+  return (pay.covers_until ?? pay.paid_at).slice(0, 7);
+}
+
+export function coveredMonthLabel(pay: MaintenancePayment): string {
+  return monthName(coveredMonthKey(pay));
+}
+
+// Monthly clients: months from billing start up to this month with no payment.
+export function unpaidMonths(p: Project, payments: MaintenancePayment[], today = new Date()): string[] {
+  const start = monthlyStart(p);
+  if (billingOf(p) !== "monthly" || !start) return [];
+  const paid = new Set(
+    payments.filter((x) => x.project_id === p.id && isMonthlyPayment(x)).map(coveredMonthKey),
+  );
+  const out: string[] = [];
+  const d = parseDate(start);
+  d.setDate(1);
+  while (d <= today) {
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    if (!paid.has(key)) out.push(monthName(key));
+    d.setMonth(d.getMonth() + 1);
+  }
+  return out;
+}
+
+// Monthly clients: which months are paid, for the client page.
+export function monthlyStatus(p: Project, payments: MaintenancePayment[], today = new Date()) {
+  const start = monthlyStart(p);
+  if (!start) return [];
+  const paid = new Map(
+    payments.filter((x) => x.project_id === p.id && isMonthlyPayment(x)).map((x) => [coveredMonthKey(x), x]),
+  );
+  const rows: Array<{ key: string; label: string; payment: MaintenancePayment | null }> = [];
+  const d = parseDate(start);
+  d.setDate(1);
+  while (d <= today) {
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    rows.push({ key, label: monthName(key), payment: paid.get(key) ?? null });
+    d.setMonth(d.getMonth() + 1);
+  }
+  return rows.reverse();
+}

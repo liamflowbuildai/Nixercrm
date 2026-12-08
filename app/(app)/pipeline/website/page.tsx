@@ -2,7 +2,7 @@ import { KanbanBoard } from "@/components/KanbanBoard";
 import { ActiveProjectsList } from "@/components/ActiveProjectsList";
 import { Figure, FigureRow, Panel } from "@/components/dashboard/Figure";
 import { loadCrmData } from "@/lib/data";
-import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
+import { byClient, computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
 import { mrrItems, outstandingItems, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
@@ -38,7 +38,7 @@ export default async function WebsitePipelinePage() {
           label={`Revenue in ${monthName}`}
           value={formatCurrency(fin.revenueThisMonth.total)}
           sub="Deposits, final payments + maintenance"
-          extra={<RevenueBreakdown items={revenueItemsForMonth(websiteProjects, months, now.getFullYear(), now.getMonth(), maintenancePayments)} />}
+          extra={<RevenueBreakdown items={byClient(revenueItemsForMonth(websiteProjects, months, now.getFullYear(), now.getMonth(), maintenancePayments))} />}
         />
         <Figure
           label={`Revenue ${now.getFullYear()}`}

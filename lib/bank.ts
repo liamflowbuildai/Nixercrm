@@ -48,6 +48,15 @@ const EXPLAINED: Array<{ keys: string[]; note: string }> = [
   { keys: ["connaught"], note: "Paid into Stripe, not paid out to Revolut yet" },
 ];
 
+// Single payments Liam confirmed that aren't on the Main statement.
+const CONFIRMED: Array<{ keys: string[]; month: string; note: string }> = [
+  { keys: ["smith"], month: "2026-11", note: "Paid, confirmed by Liam (not on the Revolut Main statement)" },
+  { keys: ["darragh"], month: "2026-12", note: "Paid, confirmed by Liam (not on the Revolut Main statement)" },
+];
+
+// RF Electrical + Prestige Barbers halves that were transferred into Main.
+export const CASH_CLIENT_TRANSFERS = 296.8 + 242.8;
+
 const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const isClient = (p: Project, keys: string[]) =>
   keys.some((k) => lc(p.name).includes(k) || lc(p.client_name).includes(k));
@@ -102,7 +111,9 @@ export function bankCheck(
   const crmOnly: BankCheck["crmOnly"] = crm
     .filter((i) => !used.has(i))
     .map((i) => {
-      const ex = EXPLAINED.find((e) => isClient(i.project, e.keys));
+      const ex =
+        CONFIRMED.find((c) => isClient(i.project, c.keys) && i.date.startsWith(c.month) && /maintenance/i.test(i.source)) ??
+        EXPLAINED.find((e) => isClient(i.project, e.keys));
       return { crm: i, ex };
     })
     .map(({ crm: i, ex }) => ({

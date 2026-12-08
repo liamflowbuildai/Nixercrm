@@ -22,7 +22,7 @@ import { adSpendForMonth } from "@/lib/adspend";
 import { PnlTable } from "@/components/accounts/PnlTable";
 import { BankCheckPanel } from "@/components/accounts/BankCheckPanel";
 import { bankCheck } from "@/lib/bank";
-import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
+import { byClient, computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { formatCurrency } from "@/lib/format";
 
 const pct = (n: number | null) => (n == null ? "—" : `${Math.round(n * 100)}%`);
@@ -140,7 +140,7 @@ export function AccountsView({
                 profit: r.profit,
                 margin: r.margin,
                 tracked: r.tracked,
-                incomeItems: revenueItemsForMonth(projects, months, r.year, r.month, maintenancePayments).map((i) => ({
+                incomeItems: byClient(revenueItemsForMonth(projects, months, r.year, r.month, maintenancePayments)).map((i) => ({
                   projectId: i.project.id,
                   name: i.project.name,
                   source: i.source,

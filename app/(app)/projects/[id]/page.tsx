@@ -9,6 +9,7 @@ import { clientTypeLabel, parseClientType, stageLabel } from "@/lib/stages";
 import { getProjectWarnings } from "@/lib/warnings";
 import type { MaintenancePayment, Project, ProjectTask, SalesMonth } from "@/lib/types";
 import { YearlyMaintenancePanel } from "@/components/YearlyMaintenancePanel";
+import { MonthlyMaintenancePanel } from "@/components/MonthlyMaintenancePanel";
 import { billingOf } from "@/lib/maintenance";
 
 export default async function ProjectDetailPage(
@@ -80,6 +81,17 @@ export default async function ProjectDetailPage(
             <SalesMonthLog project={typed} months={months} />
           </div>
         )}
+        {clientType === "website" &&
+          billingOf(typed) === "monthly" &&
+          !typed.no_maintenance &&
+          (typed.maintenance_fee ?? 0) > 0 && (
+            <div className="mt-10">
+              <MonthlyMaintenancePanel
+                project={typed}
+                payments={(payRows ?? []) as MaintenancePayment[]}
+              />
+            </div>
+          )}
         {clientType === "website" &&
           billingOf(typed) === "yearly" &&
           !typed.no_maintenance &&

@@ -1,6 +1,6 @@
 // Line-by-line breakdowns behind the headline figures.
 import type { BreakdownItem } from "@/components/dashboard/RevenueBreakdown";
-import { revenueItemsForPeriod, type FinancialLine } from "./finance";
+import { byClient, revenueItemsForPeriod, type FinancialLine } from "./finance";
 import { billingOf, monthlyStart, yearlyStatus } from "./maintenance";
 import { getPilotStatus } from "./sales";
 import { stageLabel } from "./stages";
@@ -30,9 +30,9 @@ export function outstandingItems(
   return lines
     .map((l) => {
       const p = l.project;
-      let source = "Finished, final invoice not paid";
+      let source = l.note ?? "Finished, final invoice not paid";
       if (p.client_type === "sales_system") source = "Calls held, not marked paid";
-      else if (p.invoice_paid_at && billingOf(p) === "yearly") {
+      else if (!l.note && p.invoice_paid_at && billingOf(p) === "yearly") {
         const due = yearlyStatus(p, payments).dueDate;
         source = `Yearly maintenance renewal${due ? ` due ${fmtDate(due)}` : ""}`;
       }
@@ -47,7 +47,7 @@ export function revenueItemsInYear(
   year: number,
   payments: MaintenancePayment[],
 ): BreakdownItem[] {
-  return revenueItemsForPeriod(projects, months, (d) => d.getFullYear() === year, payments).map((i) => ({
+  return byClient(revenueItemsForPeriod(projects, months, (d) => d.getFullYear() === year, payments)).map((i) => ({
     project: i.project,
     amount: i.amount,
     source: i.source,

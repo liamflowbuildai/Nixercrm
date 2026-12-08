@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EURO_TRANSFERS, STATEMENT_FROM, STATEMENT_TO, type BankCheck } from "@/lib/bank";
+import { CASH_CLIENT_TRANSFERS, EURO_TRANSFERS, STATEMENT_FROM, STATEMENT_TO, type BankCheck } from "@/lib/bank";
 import { formatCurrency } from "@/lib/format";
 
 const fmt = (d: string) =>
@@ -31,8 +31,51 @@ export function BankCheckPanel({ check }: { check: BankCheck }) {
   const before = check.crmOnly.filter((c) => c.why === "before-statement");
   const euro = EURO_TRANSFERS.reduce((s, t) => s + t.amount, 0);
 
+  const sum = (xs: Array<{ crm: { amount: number } }>) => xs.reduce((t, x) => t + x.crm.amount, 0);
+  const stripe = sum(explained.filter((x) => x.note?.includes("Stripe")));
+  const confirmed = sum(explained.filter((x) => x.note?.includes("confirmed by Liam")));
+  const viaEuro = sum(explained.filter((x) => x.note?.includes("From Euro")));
+  const cashTotal = sum(cash);
+  const fees = viaEuro + CASH_CLIENT_TRANSFERS - euro;
+  const cashOnly = cashTotal - CASH_CLIENT_TRANSFERS;
+  const unexplained = sum(missing);
+  const accounted = check.totals.bank + euro + fees + cashOnly + stripe + confirmed + check.bankOnly.reduce((t, b) => -b.amount + t, 0);
+  const recon: Array<[string, number]> = [
+    ["Client payments into Revolut Main", check.totals.bank],
+    ["\"From Euro\" transfers: Home Perfection, MD Transport, RF & Prestige halves", euro],
+    ["Fees taken before those payments arrived", fees],
+    ["Cash: RF Electrical and Prestige Barbers (the part not transferred in)", cashOnly],
+    ["Waiting in Stripe: JJ B&B, 4 Connaught Street", stripe],
+    ["Paid outside this statement: Smith (Nov), Darragh (Dec)", confirmed],
+  ];
+  const gap = check.totals.crm - accounted;
+
   return (
     <div className="flex flex-col gap-6">
+      <div className="border-t border-border pt-4">
+        <h3 className="text-[15px] font-semibold text-fg">How the bank adds up to the CRM</h3>
+        <dl className="tnum mt-2 text-sm">
+          {recon.map(([label, amount], i) => (
+            <div key={label} className="flex justify-between gap-4 border-b border-border py-1.5">
+              <dt className="text-muted">
+                {i > 0 && "+ "}
+                {label}
+              </dt>
+              <dd className="text-fg">{formatCurrency(Math.round(amount * 100) / 100)}</dd>
+            </div>
+          ))}
+          <div className="flex justify-between gap-4 py-1.5 font-semibold">
+            <dt className="text-fg">= Total, same as the CRM records for 2026</dt>
+            <dd className="text-fg">{formatCurrency(Math.round(accounted * 100) / 100)}</dd>
+          </div>
+        </dl>
+        <p className={`mt-1 text-sm ${Math.abs(gap) < 1 && unexplained === 0 ? "text-ok" : "text-danger"}`}>
+          {Math.abs(gap) < 1 && unexplained === 0
+            ? "✓ Balances to the euro."
+            : `⚠ ${formatCurrency(Math.abs(gap))} still to explain (see below).`}
+        </p>
+      </div>
+
       <p className="text-sm text-muted">
         Revolut &quot;Main&quot; statement, {fmt(STATEMENT_FROM)} – {fmt(STATEMENT_TO)} 2026: clients paid in{" "}
         <span className="text-fg">{formatCurrency(check.totals.bank)}</span>. The CRM records{" "}

@@ -460,6 +460,12 @@ export async function addMaintenancePayment(projectId: string, formData: FormDat
   const amount = optionalNumber(formData, "amount");
   if (!paidAt || amount == null) throw new Error("Payment date and amount are required.");
   let coversUntil = optionalString(formData, "covers_until");
+  // Monthly maintenance: the month it's for → covers until that month's end.
+  const coversMonth = parseMonthKey(optionalString(formData, "covers_month"));
+  if (coversMonth) {
+    const d = new Date(`${coversMonth}T00:00:00`);
+    coversUntil = toDateInput(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+  }
   if (!coversUntil) {
     const d = new Date(`${paidAt}T00:00:00`);
     d.setFullYear(d.getFullYear() + 1);

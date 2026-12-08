@@ -25,7 +25,7 @@ import {
   websiteFunnel,
   websiteRates,
 } from "@/lib/analytics";
-import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
+import { byClient, computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
 import { mrrItems, outstandingItems, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
@@ -77,7 +77,7 @@ export function DashboardView({
   const stale = staleDeals(projects);
   const alerts = computeAlerts(projects, 7, payments);
   const now = new Date();
-  const revenueItems = revenueItemsForMonth(projects, months, now.getFullYear(), now.getMonth(), payments);
+  const revenueItems = byClient(revenueItemsForMonth(projects, months, now.getFullYear(), now.getMonth(), payments));
   const monthName = now.toLocaleString("en-IE", { month: "long" });
   const expenseItems = expensesForMonth(now.getFullYear(), now.getMonth());
   const expenses = expenseTotal(now.getFullYear(), now.getMonth());

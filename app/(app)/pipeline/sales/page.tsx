@@ -2,7 +2,7 @@ import { KanbanBoard } from "@/components/KanbanBoard";
 import { ActivePilotsList } from "@/components/ActivePilotsList";
 import { Figure, FigureRow, Panel } from "@/components/dashboard/Figure";
 import { loadCrmData } from "@/lib/data";
-import { computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
+import { byClient, computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
 import { earnedItems, outstandingItems, pilotItems, pipelineItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
@@ -37,7 +37,7 @@ export default async function SalesPipelinePage() {
           label={`Revenue in ${monthName}`}
           value={formatCurrency(fin.revenueThisMonth.total)}
           sub="Onboarding, calls held + retainers"
-          extra={<RevenueBreakdown items={revenueItemsForMonth(salesProjects, months, now.getFullYear(), now.getMonth())} />}
+          extra={<RevenueBreakdown items={byClient(revenueItemsForMonth(salesProjects, months, now.getFullYear(), now.getMonth()))} />}
         />
         <Figure
           label="Made so far"
