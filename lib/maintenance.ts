@@ -104,38 +104,45 @@ export function coveredMonthLabel(pay: MaintenancePayment): string {
   return monthName(coveredMonthKey(pay));
 }
 
-// Monthly clients: months from billing start up to this month with no payment.
-export function unpaidMonths(p: Project, payments: MaintenancePayment[], today = new Date()): string[] {
-  const start = monthlyStart(p);
-  if (billingOf(p) !== "monthly" || !start) return [];
-  const paid = new Set(
-    payments.filter((x) => x.project_id === p.id && isMonthlyPayment(x)).map(coveredMonthKey),
-  );
-  const out: string[] = [];
-  const d = parseDate(start);
-  d.setDate(1);
-  while (d <= today) {
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    if (!paid.has(key)) out.push(monthName(key));
-    d.setMonth(d.getMonth() + 1);
+// Monthly billing runs in cycles from the start date (like Stripe): a client
+// who started on 27 Oct is billed 27 Oct, 27 Nov, 27 Dec… Each started cycle
+// is due; payments cover cycles in order.
+export type BillingCycle = { start: Date; end: Date; label: string };
+
+const shortDate = (d: Date) => d.toLocaleDateString("en-IE", { day: "numeric", month: "short" });
+
+export function billingCycles(p: Project, today = new Date()): BillingCycle[] {
+  const startStr = monthlyStart(p);
+  if (billingOf(p) !== "monthly" || !startStr) return [];
+  const first = parseDate(startStr);
+  const out: BillingCycle[] = [];
+  for (let i = 0; i < 240; i++) {
+    const start = new Date(first.getFullYear(), first.getMonth() + i, first.getDate());
+    if (start > today) break;
+    const end = new Date(first.getFullYear(), first.getMonth() + i + 1, first.getDate());
+    out.push({ start, end, label: `${shortDate(start)} – ${shortDate(end)}` });
   }
   return out;
 }
 
-// Monthly clients: which months are paid, for the client page.
+export function monthlyPaymentsFor(p: Project, payments: MaintenancePayment[]) {
+  return payments
+    .filter((x) => x.project_id === p.id && isMonthlyPayment(x))
+    .sort((a, b) => a.paid_at.localeCompare(b.paid_at));
+}
+
+// Cycles with no payment yet (labels), for Outstanding.
+export function unpaidMonths(p: Project, payments: MaintenancePayment[], today = new Date()): string[] {
+  const cycles = billingCycles(p, today);
+  const paidCount = monthlyPaymentsFor(p, payments).length;
+  return cycles.slice(paidCount).map((c) => c.label);
+}
+
+// Each cycle and the payment covering it, newest first, for the client page.
 export function monthlyStatus(p: Project, payments: MaintenancePayment[], today = new Date()) {
-  const start = monthlyStart(p);
-  if (!start) return [];
-  const paid = new Map(
-    payments.filter((x) => x.project_id === p.id && isMonthlyPayment(x)).map((x) => [coveredMonthKey(x), x]),
-  );
-  const rows: Array<{ key: string; label: string; payment: MaintenancePayment | null }> = [];
-  const d = parseDate(start);
-  d.setDate(1);
-  while (d <= today) {
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    rows.push({ key, label: monthName(key), payment: paid.get(key) ?? null });
-    d.setMonth(d.getMonth() + 1);
-  }
-  return rows.reverse();
+  const cycles = billingCycles(p, today);
+  const pays = monthlyPaymentsFor(p, payments);
+  return cycles
+    .map((c, i) => ({ key: c.start.toISOString().slice(0, 10), label: c.label, payment: pays[i] ?? null }))
+    .reverse();
 }

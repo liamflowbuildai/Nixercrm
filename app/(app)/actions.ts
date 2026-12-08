@@ -106,8 +106,7 @@ function billingFields(formData: FormData) {
     monthly_billing_from:
       billing === "monthly"
         ? optionalString(formData, "monthly_billing_from") ??
-          optionalString(formData, "maintenance_setup_at") ??
-          toDateInput(new Date())
+          optionalString(formData, "maintenance_setup_at")
         : null,
   };
 }

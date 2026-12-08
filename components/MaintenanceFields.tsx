@@ -33,7 +33,7 @@ export function MaintenanceFields({
     if (amount !== "" && !Number.isNaN(n)) {
       setAmount(String(next === "monthly" ? round2(n / 12) : round2(n * 12)));
     }
-    if (next === "monthly" && !from && !isNew) setFrom(today());
+    void today;
     setBilling(next);
   }
 
@@ -77,7 +77,7 @@ export function MaintenanceFields({
           />
           <span className="text-xs text-muted">
             Counts as recurring income from this month.
-            {isNew && " Leave blank to use the maintenance set-up date."}
+            {" Leave blank until the site is live; it then uses the maintenance set-up date."}
           </span>
         </label>
       )}

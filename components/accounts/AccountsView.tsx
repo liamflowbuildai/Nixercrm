@@ -17,6 +17,8 @@ import {
 } from "@/lib/accounts";
 import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "@/lib/types";
 import { WagesForm } from "@/components/accounts/WagesForm";
+import { StripePanel } from "@/components/accounts/StripePanel";
+import type { StripeSummary } from "@/lib/stripe";
 import { expenseTotal, expensesForMonth } from "@/lib/expenses";
 import { adSpendForMonth } from "@/lib/adspend";
 import { PnlTable } from "@/components/accounts/PnlTable";
@@ -37,15 +39,17 @@ export function AccountsView({
   adSpend,
   maintenancePayments,
   directorPay = [],
+  stripe,
 }: {
   projects: Project[];
   months: SalesMonth[];
   adSpend: AdSpend[];
   maintenancePayments: MaintenancePayment[];
   directorPay?: DirectorPay[];
+  stripe?: StripeSummary;
 }) {
   const now = new Date();
-  const pnl = monthlyPnl(projects, months, adSpend, maintenancePayments, 12, directorPay);
+  const pnl = monthlyPnl(projects, months, adSpend, maintenancePayments, 12, directorPay, stripe?.feesByMonth ?? {});
   const thisYear = pnl.filter((r) => r.year === now.getFullYear());
   const ytd = sumPnl(thisYear);
   const ct = corporationTaxSetAside(ytd.profit);
@@ -147,9 +151,10 @@ export function AccountsView({
                   amount: i.amount,
                 })),
                 expenseItems: r.tracked
-                  ? expensesForMonth(r.year, r.month)
-                      .map((e) => ({ name: e.name, amount: e.amount, oneOff: !!e.oneOff }))
-                      .sort((a, b) => b.amount - a.amount)
+                  ? [
+                      ...expensesForMonth(r.year, r.month).map((e) => ({ name: e.name, amount: e.amount, oneOff: !!e.oneOff })),
+                      ...(stripe?.feesByMonth[r.key] ? [{ name: "Stripe fees", amount: stripe.feesByMonth[r.key], oneOff: false }] : []),
+                    ].sort((a, b) => b.amount - a.amount)
                   : [],
                 adNote: ad.fromMeta
                   ? "(from Meta)"
@@ -168,6 +173,12 @@ export function AccountsView({
           Income: cash in for websites and maintenance, held calls and onboarding for sales clients.
         </p>
       </Section>
+
+      {stripe?.connected && (
+        <Section title="Stripe">
+          <StripePanel stripe={stripe} />
+        </Section>
+      )}
 
       <Section title="Bank check">
         <BankCheckPanel check={bankCheck(projects, months, maintenancePayments)} />

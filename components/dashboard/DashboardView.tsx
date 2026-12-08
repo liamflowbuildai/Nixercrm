@@ -44,6 +44,7 @@ export function DashboardView({
   adSpend = [],
   payments = [],
   meta,
+  stripeFees = {},
   range,
 }: {
   projects: Project[];
@@ -51,6 +52,7 @@ export function DashboardView({
   adSpend?: AdSpend[];
   payments?: MaintenancePayment[];
   meta?: { connected: boolean; error: string | null; daysLeft?: number | null };
+  stripeFees?: Record<string, number>;
   range: RangeValue;
 }) {
   const websiteProjects = projects.filter((p) => p.client_type !== "sales_system");
@@ -79,8 +81,12 @@ export function DashboardView({
   const now = new Date();
   const revenueItems = byClient(revenueItemsForMonth(projects, months, now.getFullYear(), now.getMonth(), payments));
   const monthName = now.toLocaleString("en-IE", { month: "long" });
-  const expenseItems = expensesForMonth(now.getFullYear(), now.getMonth());
-  const expenses = expenseTotal(now.getFullYear(), now.getMonth());
+  const feesNow = stripeFees[`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`] ?? 0;
+  const expenseItems = [
+    ...expensesForMonth(now.getFullYear(), now.getMonth()),
+    ...(feesNow ? [{ name: "Stripe fees", amount: feesNow, category: "Banking" as const }] : []),
+  ];
+  const expenses = expenseTotal(now.getFullYear(), now.getMonth()) + feesNow;
   const showProfit = hasExpenseData(now.getFullYear(), now.getMonth());
   const ad = adSpendForMonth(adSpend, now.getFullYear(), now.getMonth(), now);
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);

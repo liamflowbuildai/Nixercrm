@@ -51,6 +51,7 @@ export function monthlyPnl(
   payments: MaintenancePayment[],
   n = 12,
   directorPay: DirectorPay[] = [],
+  stripeFees: Record<string, number> = {},
 ): PnlMonth[] {
   return lastMonths(n).map((m) => {
     const items = revenueItemsForMonth(projects, months, m.year, m.month, payments);
@@ -61,7 +62,7 @@ export function monthlyPnl(
     const webOneOff = sum((i) => !i.recurring && i.project.client_type !== "sales_system");
     const income = mrr + salesOneOff + webOneOff;
     const tracked = hasExpenseData(m.year, m.month);
-    const expenses = tracked ? expenseTotal(m.year, m.month) : 0;
+    const expenses = (tracked ? expenseTotal(m.year, m.month) : 0) + (stripeFees[m.key] ?? 0);
     const ads = adSpendForMonth(adSpend, m.year, m.month).total;
     const wagesBy: Record<string, number> = {};
     for (const w of directorPay) {

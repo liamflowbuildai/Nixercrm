@@ -1,8 +1,17 @@
 import { createClient } from "@/lib/supabase/server";
 import { fetchMetaSpend, metaTokenDaysLeft } from "./meta";
+import { syncStripe } from "./stripe";
 import type { AdSpend, DirectorPay, MaintenancePayment, Project, SalesMonth } from "./types";
 
 export async function loadCrmData() {
+  const first = await loadOnce();
+  // Stripe payments that came in update the matching clients (inbound only).
+  const stripe = await syncStripe(first.projects, first.maintenancePayments);
+  const data = stripe.applied.length ? await loadOnce() : first;
+  return { ...data, stripe };
+}
+
+async function loadOnce() {
   const supabase = await createClient();
   const [{ data }, { data: monthRows }, { data: adRows }, { data: payRows }, { data: wageRows }] = await Promise.all([
     supabase
