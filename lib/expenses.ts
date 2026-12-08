@@ -21,11 +21,14 @@ export type Expense = {
 const ACTUAL: Record<string, Expense[]> = {
   "2026-03": [
     { name: "Instantly", amount: 42.23, category: "Software" },
+    { name: "Payment fee: Home Perfection instalment", amount: 29.31, category: "Banking", oneOff: true },
     { name: "Google Ads", amount: 10.0, category: "Advertising", oneOff: true },
     { name: "Revolut Business fee", amount: 10.0, category: "Banking" },
   ],
   "2026-04": [
     { name: "Google Ads", amount: 48.4, category: "Advertising", oneOff: true },
+    { name: "Payment fee: Home Perfection instalment", amount: 29.31, category: "Banking", oneOff: true },
+    { name: "Payment fee: MD Transport (paid €745 of €750)", amount: 5.0, category: "Banking", oneOff: true },
     { name: "Instantly", amount: 41.56, category: "Software" },
     { name: "Revolut Business fee", amount: 10.0, category: "Banking" },
   ],
@@ -33,6 +36,7 @@ const ACTUAL: Record<string, Expense[]> = {
     { name: "GoHighLevel: agency plan (trial over)", amount: 102.53, category: "Software" },
     { name: "Instantly", amount: 42.04, category: "Software" },
     { name: "Gumroad: Digital Code", amount: 25.25, category: "One-off", oneOff: true },
+    { name: "Payment fee: Home Perfection instalment", amount: 29.31, category: "Banking", oneOff: true },
     { name: "GoHighLevel: usage", amount: 10.57, category: "Software" },
     { name: "Revolut Business fee", amount: 10.0, category: "Banking" },
     { name: "ElevenLabs", amount: 6.33, category: "Software" },
@@ -47,6 +51,7 @@ const ACTUAL: Record<string, Expense[]> = {
   ],
   "2026-07": [
     { name: "Za Online Store (ZAR 34,999)", amount: 1864.21, category: "One-off", oneOff: true },
+    { name: "Payment fee: Home Perfection instalment", amount: 29.31, category: "Banking", oneOff: true },
     { name: "GoHighLevel: agency plan", amount: 106.84, category: "Software" },
     { name: "Google Workspace", amount: 59.78, category: "Software" },
     { name: "Apollo", amount: 52.16, category: "Software" },

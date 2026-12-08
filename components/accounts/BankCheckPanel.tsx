@@ -26,6 +26,7 @@ export function BankCheckPanel({ check }: { check: BankCheck }) {
   const ok = check.matched.filter((m) => m.sameMonth);
   const missing = check.crmOnly.filter((c) => c.why === "missing");
   const cash = check.crmOnly.filter((c) => c.why === "cash");
+  const explained = check.crmOnly.filter((c) => c.why === "explained");
   const assumed = check.crmOnly.filter((c) => c.why === "assumed");
   const before = check.crmOnly.filter((c) => c.why === "before-statement");
   const euro = EURO_TRANSFERS.reduce((s, t) => s + t.amount, 0);
@@ -94,6 +95,21 @@ export function BankCheckPanel({ check }: { check: BankCheck }) {
         ))}
       </Group>
 
+      <Group title="Explained: reached you another way" tone="text-ok" count={explained.length}>
+        {explained.map(({ crm, note }, i) => (
+          <li key={i} className={row}>
+            <span className="text-fg">
+              {crm.project.name}
+              <span className="block text-xs text-dim">{note}</span>
+            </span>
+            <span className="hidden text-muted sm:block">
+              {crm.source} · {fmt(crm.date)}
+            </span>
+            <span className="tnum text-right text-fg">{formatCurrency(crm.amount)}</span>
+          </li>
+        ))}
+      </Group>
+
       <Group title="Paid in cash (expected not to be in the bank)" tone="text-fg" count={cash.length}>
         {cash.map(({ crm }, i) => (
           <li key={i} className={row}>
@@ -131,8 +147,9 @@ export function BankCheckPanel({ check }: { check: BankCheck }) {
       </Group>
 
       <p className="border-t border-border pt-4 text-xs text-dim">
-        Also on the statement: {formatCurrency(euro)} transferred in from the Revolut &quot;Euro&quot; account
-        (Mar–Jul). If clients paid into that account, its statement will show them.
+        The {formatCurrency(euro)} of &quot;From Euro&quot; transfers (Mar–Jul) are client payments: Home Perfection
+        (4 × €533.19), MD Transport (€745), and the RF Electrical and Prestige Barbers halves (€296.80 + €242.80). The €20
+        from Liam (19 Mar) was your own money for Google Ads, not income.
       </p>
     </div>
   );

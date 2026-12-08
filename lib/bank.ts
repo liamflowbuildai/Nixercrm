@@ -40,6 +40,14 @@ export const EURO_TRANSFERS = [
 // Clients who paid cash (into personal accounts), per Liam.
 const CASH_KEYS = ["rf electrical", "finnegan", "rona", "prestige", "barber"];
 
+// Payments that reached the bank another way, as confirmed by Liam (Dec 2026).
+const EXPLAINED: Array<{ keys: string[]; note: string }> = [
+  { keys: ["home perfection"], note: "Paid via 4 × €533.19 \"From Euro\" transfers (Mar–Jul); €117.24 in fees booked as a cost" },
+  { keys: ["md transport"], note: "Paid via the €745 \"From Euro\" transfer (14 Apr); €5 fee booked as a cost" },
+  { keys: ["jj b"], note: "Paid into Stripe, not paid out to Revolut yet" },
+  { keys: ["connaught"], note: "Paid into Stripe, not paid out to Revolut yet" },
+];
+
 const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const isClient = (p: Project, keys: string[]) =>
   keys.some((k) => lc(p.name).includes(k) || lc(p.client_name).includes(k));
@@ -49,7 +57,11 @@ const days = (a: string, b: string) =>
 export type BankCheck = {
   matched: Array<{ bank: BankPayment; crm: RevenueItem; sameMonth: boolean }>;
   bankOnly: BankPayment[];
-  crmOnly: Array<{ crm: RevenueItem; why: "cash" | "assumed" | "before-statement" | "missing" }>;
+  crmOnly: Array<{
+    crm: RevenueItem;
+    why: "cash" | "explained" | "assumed" | "before-statement" | "missing";
+    note?: string;
+  }>;
   totals: { bank: number; crm: number };
 };
 
@@ -89,9 +101,16 @@ export function bankCheck(
 
   const crmOnly: BankCheck["crmOnly"] = crm
     .filter((i) => !used.has(i))
-    .map((i) => ({
+    .map((i) => {
+      const ex = EXPLAINED.find((e) => isClient(i.project, e.keys));
+      return { crm: i, ex };
+    })
+    .map(({ crm: i, ex }) => ({
       crm: i,
-      why: CASH_KEYS.some((k) => lc(i.project.name).includes(k) || lc(i.project.client_name).includes(k))
+      note: ex?.note,
+      why: ex
+        ? ("explained" as const)
+        : CASH_KEYS.some((k) => lc(i.project.name).includes(k) || lc(i.project.client_name).includes(k))
         ? ("cash" as const)
         : i.source.includes("assumed")
           ? ("assumed" as const)
