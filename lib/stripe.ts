@@ -4,6 +4,7 @@
 // Writes use the Supabase secret key and only fill in what's missing, so
 // running it again changes nothing.
 import { adminPatch, adminPost } from "./admin";
+import { stageIndex, type ProjectStage } from "./stages";
 import type { MaintenancePayment, Project } from "./types";
 
 const KEY = process.env.STRIPE_SECRET_KEY;
@@ -67,7 +68,9 @@ const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
 async function stripeGet<T>(path: string): Promise<T> {
   const res = await fetch(`https://api.stripe.com/v1/${path}`, {
     headers: { Authorization: `Bearer ${KEY}` },
-    next: { revalidate: 300 },
+    // Always live: an invoice marked paid in Stripe must leave "owed" and
+    // update the pipeline on the very next page load.
+    cache: "no-store",
   });
   const body = await res.json();
   if (!res.ok || body.error) throw new Error(body?.error?.message ?? `Stripe ${res.status}`);
@@ -102,6 +105,21 @@ function kindOf(inv: StripeInvoice): Kind {
   if (/maintenance|hosting/.test(text)) return "maintenance-yearly";
   if (/onboarding/.test(text)) return "onboarding";
   return null;
+}
+
+// A payment in Stripe moves the client's card forward to the matching stage
+// (never backwards, never out of Lost). Stripe is the one place to mark paid.
+const STAGE_FOR: Partial<Record<NonNullable<Kind>, ProjectStage>> = {
+  deposit: "deposit_paid",
+  final: "invoice_paid",
+  onboarding: "ss_onboarding_paid",
+};
+
+function stageAfterPayment(client: Project, kind: Kind): ProjectStage | null {
+  const target = kind ? STAGE_FOR[kind] : undefined;
+  if (!target || client.stage === "lost" || client.stage === "ss_lost") return null;
+  if (target.startsWith("ss_") !== client.stage.startsWith("ss_")) return null;
+  return stageIndex(client.stage) < stageIndex(target) ? target : null;
 }
 
 const near = (a: string, b: string, days: number) =>
@@ -162,7 +180,14 @@ export async function syncStripe(
         (client.invoice_paid_at && near(client.invoice_paid_at, paidAt, 10) &&
           Math.abs((client.budget_amount ?? 0) - (client.deposit_amount ?? 0) - amount) < 0.01);
       const kind = kindOf(inv);
-      if (recorded && kind !== "maintenance-monthly" && kind !== "maintenance-yearly") continue;
+      const moveTo = stageAfterPayment(client, kind);
+      if (recorded && kind !== "maintenance-monthly" && kind !== "maintenance-yearly") {
+        if (moveTo) {
+          await patch("projects", client.id, { stage: moveTo });
+          applied.push(`${client.name}: moved to ${moveTo.replace(/_/g, " ")} (paid in Stripe)`);
+        }
+        continue;
+      }
       if (!kind) {
         issues.push({ kind: "unknown-type", text: `${client.name}: paid in Stripe, but the invoice doesn't say deposit, final or maintenance`, amount, date: paidAt, url: inv.hosted_invoice_url ?? undefined });
         continue;
@@ -189,14 +214,15 @@ export async function syncStripe(
       if (kind === "deposit" && !client.deposit_paid_at) {
         await patch("projects", client.id, {
           deposit_paid_at: paidAt,
+          ...(moveTo ? { stage: moveTo } : {}),
           ...(client.deposit_amount == null ? { deposit_amount: amount } : {}),
         });
         applied.push(`${client.name}: deposit €${amount} paid ${paidAt}`);
       } else if (kind === "final" && !client.invoice_paid_at) {
-        await patch("projects", client.id, { invoice_paid_at: paidAt });
+        await patch("projects", client.id, { invoice_paid_at: paidAt, ...(moveTo ? { stage: moveTo } : {}) });
         applied.push(`${client.name}: final payment €${amount} paid ${paidAt}`);
       } else if (kind === "onboarding" && !client.onboarding_paid_at) {
-        await patch("projects", client.id, { onboarding_paid_at: paidAt });
+        await patch("projects", client.id, { onboarding_paid_at: paidAt, ...(moveTo ? { stage: moveTo } : {}) });
         applied.push(`${client.name}: onboarding €${amount} paid ${paidAt}`);
       }
     }
