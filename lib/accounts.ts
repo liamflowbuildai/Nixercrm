@@ -187,7 +187,10 @@ export function adPerformance(
 
 // ---------- Sales won: project value by the month the client signed ----------
 
-export type WonDeal = { project: Project; value: number; date: string };
+// value = build price (or a Sales System client's projected value);
+// maintenance = the first 12 months of the maintenance they signed up to
+// (maintenance_fee is stored as the yearly amount), counted in the same month.
+export type WonDeal = { project: Project; value: number; maintenance: number; date: string };
 
 // Signed = deposit paid (or paid in full if there was no deposit). Sales
 // System clients count their projected value when onboarding is paid.
@@ -197,12 +200,14 @@ export function wonDeals(projects: Project[], months: SalesMonth[]): WonDeal[] {
     if (p.stage === "lost" || p.stage === "ss_lost") continue;
     if (p.client_type === "sales_system") {
       if (p.onboarding_paid_at) {
-        out.push({ project: p, value: getPilotStatus(p, months).projectedValue, date: p.onboarding_paid_at.slice(0, 10) });
+        out.push({ project: p, value: getPilotStatus(p, months).projectedValue, maintenance: 0, date: p.onboarding_paid_at.slice(0, 10) });
       }
       continue;
     }
     const date = p.deposit_paid_at ?? p.invoice_paid_at;
-    if (date && (p.budget_amount ?? 0) > 0) out.push({ project: p, value: p.budget_amount ?? 0, date: date.slice(0, 10) });
+    const maintenance = p.no_maintenance ? 0 : Math.max(0, p.maintenance_fee ?? 0);
+    if (date && (p.budget_amount ?? 0) > 0)
+      out.push({ project: p, value: p.budget_amount ?? 0, maintenance, date: date.slice(0, 10) });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -211,12 +216,9 @@ export function salesWonByMonth(projects: Project[], months: SalesMonth[], n = 1
   const deals = wonDeals(projects, months);
   return lastMonths(n).map((m) => {
     const inMonth = deals.filter((d) => d.date.startsWith(m.key));
-    return {
-      key: m.key,
-      label: m.label,
-      web: inMonth.filter((d) => d.project.client_type !== "sales_system").reduce((s, d) => s + d.value, 0),
-      sales: inMonth.filter((d) => d.project.client_type === "sales_system").reduce((s, d) => s + d.value, 0),
-      deals: inMonth,
-    };
+    const web = inMonth.filter((d) => d.project.client_type !== "sales_system").reduce((s, d) => s + d.value, 0);
+    const sales = inMonth.filter((d) => d.project.client_type === "sales_system").reduce((s, d) => s + d.value, 0);
+    const maint = inMonth.reduce((s, d) => s + d.maintenance, 0);
+    return { key: m.key, label: m.label, web, sales, maint, total: web + sales + maint, deals: inMonth };
   });
 }

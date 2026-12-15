@@ -95,9 +95,20 @@ export function isMonthlyPayment(pay: MaintenancePayment): boolean {
 const monthName = (key: string) =>
   new Date(`${key}-01T00:00:00`).toLocaleString("en-IE", { month: "short", year: "numeric" });
 
-// The month a monthly payment is for (its "covers until" month).
+// The day a monthly payment counts on: the middle of the month it pays for
+// (covers_until less ~half a month). A payment on 27 Oct for 27 Oct – 27 Nov
+// counts in November; one for 2 Dec – 2 Jan counts in December. Revenue and
+// MRR follow the month the client is paying for, not the day the money landed.
+export function servicedDate(pay: MaintenancePayment): string {
+  if (!pay.covers_until) return pay.paid_at.slice(0, 10);
+  const d = parseDate(pay.covers_until);
+  d.setDate(d.getDate() - 15);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// The month a monthly payment is for.
 export function coveredMonthKey(pay: MaintenancePayment): string {
-  return (pay.covers_until ?? pay.paid_at).slice(0, 7);
+  return servicedDate(pay).slice(0, 7);
 }
 
 export function coveredMonthLabel(pay: MaintenancePayment): string {

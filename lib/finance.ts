@@ -1,6 +1,6 @@
 import { stageIndex } from "./stages";
 import { getPilotStatus, isLiveSalesClient } from "./sales";
-import { billingOf, coveredMonthLabel, hasActiveMaintenance, isMonthlyPayment, unpaidMonths, yearlyStatus } from "./maintenance";
+import { billingOf, coveredMonthLabel, hasActiveMaintenance, isMonthlyPayment, servicedDate, unpaidMonths, yearlyStatus } from "./maintenance";
 import type { MaintenancePayment, Project, SalesMonth } from "./types";
 
 const PROJECT_COMPLETE_INDEX = stageIndex("project_complete");
@@ -69,7 +69,8 @@ export type RevenueItem = {
   source: string;
   amount: number;
   recurring?: boolean; // monthly maintenance or a retainer (MRR)
-  date: string; // YYYY-MM-DD the money counts on (1st of the month for monthly items)
+  date: string; // YYYY-MM-DD the money counts on (monthly maintenance: the month it pays for)
+  paidOn?: string; // when the money actually arrived, if different (bank check)
 };
 
 function collectRevenueItems(
@@ -79,8 +80,8 @@ function collectRevenueItems(
   payments: MaintenancePayment[] = [],
 ): RevenueItem[] {
   const items: RevenueItem[] = [];
-  const add = (project: Project, source: string, amount: number, date: string, recurring = false) => {
-    if (amount > 0) items.push({ project, source, amount, recurring, date: date.slice(0, 10) });
+  const add = (project: Project, source: string, amount: number, date: string, recurring = false, paidOn?: string) => {
+    if (amount > 0) items.push({ project, source, amount, recurring, date: date.slice(0, 10), ...(paidOn ? { paidOn } : {}) });
   };
 
   for (const project of projects) {
@@ -103,15 +104,19 @@ function collectRevenueItems(
         }
       }
       // Maintenance counts only when a payment is recorded (no assuming).
+      // Monthly payments count in the month they pay for; yearly ones when paid.
       for (const pay of payments) {
-        if (pay.project_id !== project.id || !matchesDate(parseDate(pay.paid_at))) continue;
+        if (pay.project_id !== project.id) continue;
         const monthly = isMonthlyPayment(pay);
+        const when = monthly ? servicedDate(pay) : pay.paid_at;
+        if (!matchesDate(parseDate(when))) continue;
         add(
           project,
           monthly ? `Monthly maintenance: ${coveredMonthLabel(pay)}` : "Yearly maintenance payment",
           pay.amount,
-          pay.paid_at,
+          when,
           monthly,
+          monthly ? pay.paid_at.slice(0, 10) : undefined,
         );
       }
     } else {

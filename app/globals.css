@@ -21,6 +21,7 @@
   /* chart series (validated: dark mode, surface #111110) */
   --series-web: #3987e5;
   --series-sales: #e8652a;
+  --series-maint: #9cc6f5; /* first-year maintenance: lighter tint of web */
 }
 
 @theme inline {
@@ -40,6 +41,7 @@
   --color-danger: var(--danger);
   --color-series-web: var(--series-web);
   --color-series-sales: var(--series-sales);
+  --color-series-maint: var(--series-maint);
   --font-sans: var(--font-inter-tight);
   --font-mono: var(--font-jetbrains);
 }

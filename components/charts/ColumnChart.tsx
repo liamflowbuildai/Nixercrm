@@ -21,12 +21,17 @@ export function ColumnChart({
   format = (n) => String(n),
   height = 180,
   ariaLabel,
+  selected,
+  onSelect,
 }: {
   data: ColumnDatum[];
   series: Series[];
   format?: (n: number) => string;
   height?: number;
   ariaLabel: string;
+  // Optional: click a column to pick that month (the parent shows its detail).
+  selected?: number | null;
+  onSelect?: (index: number) => void;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const totals = data.map((d) => series.reduce((s, x) => s + (d.values[x.key] ?? 0), 0));
@@ -67,20 +72,22 @@ export function ColumnChart({
               <button
                 key={d.key}
                 type="button"
-                className="group relative flex h-full flex-1 flex-col items-center justify-end outline-none"
+                className={`group relative flex h-full flex-1 flex-col items-center justify-end outline-none ${onSelect ? "cursor-pointer" : ""}`}
                 onMouseEnter={() => setActive(i)}
                 onMouseLeave={() => setActive(null)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
+                onClick={onSelect ? () => onSelect(i) : undefined}
+                aria-pressed={onSelect ? selected === i : undefined}
                 aria-label={`${d.label}: ${series.map((s) => `${s.label} ${format(d.values[s.key] ?? 0)}`).join(", ")}`}
               >
                 {i === lastNonZero && total > 0 && (
                   <span className="tnum mb-1 text-[11px] text-muted">{format(total)}</span>
                 )}
                 <span
-                  className={`flex w-6 flex-col-reverse gap-[2px] transition-[filter] ${
+                  className={`flex w-6 flex-col-reverse gap-[2px] transition-[filter,opacity] ${
                     active === i ? "brightness-125" : ""
-                  }`}
+                  } ${selected != null && selected !== i && active !== i ? "opacity-45" : ""}`}
                   style={{ height: `${(total / max) * 100}%` }}
                 >
                   {shown.map((s, si) => (
@@ -116,8 +123,11 @@ export function ColumnChart({
         </div>
       </div>
       <div className="mt-2 flex justify-around pl-12">
-        {data.map((d) => (
-          <span key={d.key} className="flex-1 text-center font-mono text-[10.5px] uppercase text-dim">
+        {data.map((d, i) => (
+          <span
+            key={d.key}
+            className={`flex-1 text-center font-mono text-[10.5px] uppercase ${selected === i ? "text-fg" : "text-dim"}`}
+          >
             {d.label}
           </span>
         ))}

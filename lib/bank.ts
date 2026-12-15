@@ -1,11 +1,11 @@
-// Bank check: client payments on the Revolut "Main" statement (6 Mar – 8 Dec
+// Bank check: client payments on the Revolut "Main" statement (6 Mar – 15 Dec
 // 2026) laid against the payments the CRM has recorded, to find wrong dates,
 // missing payments and payments the CRM counts that never reached the bank.
 import { revenueItemsForPeriod, type RevenueItem } from "./finance";
 import type { MaintenancePayment, Project, SalesMonth } from "./types";
 
 export const STATEMENT_FROM = "2026-03-06";
-export const STATEMENT_TO = "2026-12-08";
+export const STATEMENT_TO = "2026-12-15";
 
 type BankPayment = { date: string; from: string; amount: number; keys: string[]; ref?: string };
 
@@ -24,6 +24,15 @@ export const BANK_PAYMENTS: BankPayment[] = [
   { date: "2026-10-27", from: "Niall Smith Architects Ltd", amount: 50, keys: ["niall", "smith"] },
   { date: "2026-11-17", from: "D + S Memorials Ltd (Clarkes Memorial)", amount: 625, keys: ["clarke"] },
   { date: "2026-11-24", from: "Darragh Matthews", amount: 750, keys: ["darragh"] },
+  { date: "2026-12-09", from: "Niall Smith Architects Ltd", amount: 50, keys: ["niall", "smith"], ref: "Invoice LVGDFEHV-0006" },
+  { date: "2026-12-10", from: "D + S Memorials Ltd (Clarkes Memorial)", amount: 625, keys: ["clarke"] },
+  { date: "2026-12-14", from: "Lisa Warren (4 Connaught Street)", amount: 500, keys: ["connaught"] },
+];
+
+// Stripe payouts into Main (client card payments, less Stripe fees). Not
+// matched client by client: the client payment is counted from Stripe itself.
+export const STRIPE_PAYOUTS = [
+  { date: "2026-12-10", amount: 42.01, note: "Darragh's December maintenance (€50 by card, less Stripe fees)" },
 ];
 
 // Transfers in from the Revolut "Euro" account (not client payments).
@@ -45,13 +54,12 @@ const EXPLAINED: Array<{ keys: string[]; note: string }> = [
   { keys: ["home perfection"], note: "Paid via 4 × €533.19 \"From Euro\" transfers (Mar–Jul); €117.24 in fees booked as a cost" },
   { keys: ["md transport"], note: "Paid via the €745 \"From Euro\" transfer (14 Apr); €5 fee booked as a cost" },
   { keys: ["jj b"], note: "Paid into Stripe, not paid out to Revolut yet" },
-  { keys: ["connaught"], note: "Paid into Stripe, not paid out to Revolut yet" },
+  { keys: ["connaught"], note: "Deposit paid by card into Stripe, not paid out to Revolut yet" },
 ];
 
 // Single payments Liam confirmed that aren't on the Main statement.
 const CONFIRMED: Array<{ keys: string[]; month: string; note: string }> = [
-  { keys: ["smith"], month: "2026-11", note: "Paid, confirmed by Liam (not on the Revolut Main statement)" },
-  { keys: ["darragh"], month: "2026-12", note: "Paid, confirmed by Liam (not on the Revolut Main statement)" },
+  { keys: ["darragh"], month: "2026-12", note: "Paid by card in Stripe; reached Main as the €42.01 Stripe payout on 10 Dec" },
 ];
 
 // RF Electrical + Prestige Barbers halves that were transferred into Main.
@@ -94,15 +102,18 @@ export function bankCheck(
     const candidates = crm
       .filter((i) => !used.has(i) && isClient(i.project, bank.keys) && Math.abs(i.amount - bank.amount) < 1)
       .sort((a, b) => {
-        // Prefer a CRM entry in the same month, then the nearest date.
-        const sameA = a.date.slice(0, 7) === bank.date.slice(0, 7) ? 0 : 1;
-        const sameB = b.date.slice(0, 7) === bank.date.slice(0, 7) ? 0 : 1;
-        return sameA - sameB || days(a.date, bank.date) - days(b.date, bank.date);
+        // Prefer a CRM entry paid in the same month, then the nearest date.
+        // (Monthly maintenance counts in the month it pays for; compare the
+        // day it was actually paid.)
+        const da = a.paidOn ?? a.date, db = b.paidOn ?? b.date;
+        const sameA = da.slice(0, 7) === bank.date.slice(0, 7) ? 0 : 1;
+        const sameB = db.slice(0, 7) === bank.date.slice(0, 7) ? 0 : 1;
+        return sameA - sameB || days(da, bank.date) - days(db, bank.date);
       });
     const hit = candidates[0];
     if (hit) {
       used.add(hit);
-      matched.push({ bank, crm: hit, sameMonth: hit.date.slice(0, 7) === bank.date.slice(0, 7) });
+      matched.push({ bank, crm: hit, sameMonth: (hit.paidOn ?? hit.date).slice(0, 7) === bank.date.slice(0, 7) });
     } else {
       bankOnly.push(bank);
     }
