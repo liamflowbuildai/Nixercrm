@@ -11,7 +11,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import type { ProjectStage, StageOption } from "@/lib/stages";
-import type { Project, SalesMonth } from "@/lib/types";
+import type { Project, SalesMonth, MaintenancePayment } from "@/lib/types";
 import { updateProjectStage } from "@/app/(app)/actions";
 import { KanbanColumn } from "./KanbanColumn";
 import { ProjectCard } from "./ProjectCard";
@@ -21,11 +21,13 @@ export function KanbanBoard({
   stages,
   initialProjects,
   months = [],
+  payments = [],
 }: {
   id: string;
   stages: readonly StageOption[];
   initialProjects: Project[];
   months?: SalesMonth[];
+  payments?: MaintenancePayment[];
 }) {
   const [projects, setProjects] = useState(initialProjects);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -77,12 +79,13 @@ export function KanbanBoard({
             stage={stage}
             projects={projects.filter((p) => p.stage === stage.value)}
             months={months}
+            payments={payments}
           />
         ))}
       </div>
       <DragOverlay>
         {activeProject ? (
-          <ProjectCard project={activeProject} months={months} />
+          <ProjectCard project={activeProject} months={months} payments={payments} />
         ) : null}
       </DragOverlay>
     </DndContext>

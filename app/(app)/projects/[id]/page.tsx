@@ -39,7 +39,7 @@ export default async function ProjectDetailPage(
   const months = (monthRows ?? []) as SalesMonth[];
   const boundUpdate = updateProject.bind(null, id);
   const boundDelete = deleteProject.bind(null, id);
-  const warnings = getProjectWarnings(typed, months);
+  const warnings = getProjectWarnings(typed, months, (payRows ?? []) as MaintenancePayment[]);
 
   return (
     <div className="flex flex-col gap-8 lg:flex-row">

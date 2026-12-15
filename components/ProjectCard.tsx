@@ -2,29 +2,42 @@ import Link from "next/link";
 import { formatCurrency } from "@/lib/format";
 import { getPilotStatus } from "@/lib/sales";
 import { isLostStage, stageLabel } from "@/lib/stages";
-import { getProjectWarnings } from "@/lib/warnings";
-import type { Project, SalesMonth } from "@/lib/types";
+import { MAINTENANCE_NOT_SET_UP, getProjectWarnings } from "@/lib/warnings";
+import type { MaintenancePayment, Project, SalesMonth } from "@/lib/types";
 
 export function ProjectCard({
   project,
   months = [],
+  payments = [],
 }: {
   project: Project;
   months?: SalesMonth[];
+  payments?: MaintenancePayment[];
 }) {
-  const warnings = getProjectWarnings(project, months);
+  const all = getProjectWarnings(project, months, payments);
+  const noMaintenance = all.includes(MAINTENANCE_NOT_SET_UP);
+  const warnings = all.filter((w) => w !== MAINTENANCE_NOT_SET_UP);
   const isSales = project.client_type === "sales_system";
   const pilot = isSales ? getPilotStatus(project, months) : null;
 
   return (
     <div className="rounded-xl border border-border bg-surface-2 p-3 text-sm transition-colors hover:border-border-strong">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start gap-2">
         <Link
           href={`/projects/${project.id}`}
-          className="font-medium text-fg hover:text-accent"
+          className="mr-auto font-medium text-fg hover:text-accent"
         >
           {project.name}
         </Link>
+        {noMaintenance && (
+          <span
+            title={MAINTENANCE_NOT_SET_UP}
+            aria-label={MAINTENANCE_NOT_SET_UP}
+            className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-danger text-[11px] font-bold leading-none text-bg"
+          >
+            !
+          </span>
+        )}
         {warnings.length > 0 && (
           <span title={warnings.join(" ")} className="shrink-0 text-danger">
             ⚠

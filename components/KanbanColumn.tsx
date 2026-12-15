@@ -1,7 +1,7 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/core";
-import type { Project, SalesMonth } from "@/lib/types";
+import type { MaintenancePayment, Project, SalesMonth } from "@/lib/types";
 import type { StageOption } from "@/lib/stages";
 import { DraggableProjectCard } from "./DraggableProjectCard";
 
@@ -9,10 +9,12 @@ export function KanbanColumn({
   stage,
   projects,
   months,
+  payments,
 }: {
   stage: StageOption;
   projects: Project[];
   months: SalesMonth[];
+  payments: MaintenancePayment[];
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.value });
 
@@ -35,6 +37,7 @@ export function KanbanColumn({
             key={project.id}
             project={project}
             months={months}
+            payments={payments}
           />
         ))}
       </div>

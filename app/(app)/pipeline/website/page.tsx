@@ -63,6 +63,7 @@ export default async function WebsitePipelinePage() {
         id="website-kanban"
         stages={WEBSITE_STAGES}
         initialProjects={websiteProjects}
+        payments={maintenancePayments}
       />
       <Panel title="Active projects">
         <ActiveProjectsList projects={active} />
