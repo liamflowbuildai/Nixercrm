@@ -27,7 +27,7 @@ import {
 } from "@/lib/analytics";
 import { byClient, computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
-import { mrrItems, outstandingItems, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
+import { mrrItems, outstandingItems, outstandingSub, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
 import { expenseTotal, expensesForMonth, hasExpenseData } from "@/lib/expenses";
 import { isInPilot } from "@/lib/sales";
@@ -147,7 +147,7 @@ export function DashboardView({
             <Figure
               label="Outstanding"
               value={formatCurrency(fin.outstanding.total)}
-              sub="Work done, calls held or renewals due, not paid yet"
+              sub={outstandingSub(fin.outstanding.lines)}
               extra={<RevenueBreakdown items={outstandingItems(fin.outstanding.lines, months, payments)} />}
             />
             <Figure

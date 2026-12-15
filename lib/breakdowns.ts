@@ -17,7 +17,7 @@ export function pipelineItems(lines: FinancialLine[], months: SalesMonth[]): Bre
       source:
         l.project.client_type === "sales_system"
           ? `${stageLabel(l.project.stage)} · unpaid onboarding + calls still owed (${getPilotStatus(l.project, months).callsHeld}/${l.project.guaranteed_calls ?? "?"} held)`
-          : `${stageLabel(l.project.stage)} · budget left after deposit`,
+          : `${stageLabel(l.project.stage)} · not signed yet`,
     }))
     .sort(byAmount);
 }
@@ -30,15 +30,24 @@ export function outstandingItems(
   return lines
     .map((l) => {
       const p = l.project;
-      let source = l.note ?? "Finished, final invoice not paid";
+      let source = l.note ?? (l.due === false ? `${stageLabel(p.stage)} · balance, to invoice when finished` : "Invoiced, not paid");
       if (p.client_type === "sales_system") source = "Calls held, not marked paid";
       else if (!l.note && p.invoice_paid_at && billingOf(p) === "yearly") {
         const due = yearlyStatus(p, payments).dueDate;
         source = `Yearly maintenance renewal${due ? ` due ${fmtDate(due)}` : ""}`;
       }
-      return { project: p, amount: l.amount, source };
+      return { project: p, amount: l.amount, source, highlight: l.due !== false };
     })
-    .sort(byAmount);
+    // Due now (invoiced, not paid) first, then balances still to invoice.
+    .sort((a, b) => Number(b.highlight) - Number(a.highlight) || byAmount(a, b));
+}
+
+// "€X invoiced, not paid · €Y to invoice" under the Outstanding figure.
+export function outstandingSub(lines: FinancialLine[]): string {
+  const due = lines.filter((l) => l.due !== false).reduce((s, l) => s + l.amount, 0);
+  const later = lines.filter((l) => l.due === false).reduce((s, l) => s + l.amount, 0);
+  const eur = (n: number) => `€${Math.round(n).toLocaleString("en-IE")}`;
+  return later > 0 ? `${eur(due)} invoiced, not paid · ${eur(later)} to invoice` : "Invoiced or due, not paid yet";
 }
 
 export function revenueItemsInYear(

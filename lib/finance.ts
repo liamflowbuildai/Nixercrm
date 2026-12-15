@@ -9,6 +9,9 @@ export type FinancialLine = {
   project: Project;
   amount: number;
   note?: string;
+  // Outstanding only: false = a balance not invoiced yet (deposit paid, job
+  // still being built). Everything else in Outstanding is due now.
+  due?: boolean;
 };
 
 export type FinancialBreakdown = {
@@ -28,10 +31,10 @@ export type FinancialSummary = {
 };
 
 function toBreakdown(
-  rawLines: Array<{ project: Project; amount: number | null | undefined; note?: string }>,
+  rawLines: Array<{ project: Project; amount: number | null | undefined; note?: string; due?: boolean }>,
 ): FinancialBreakdown {
   const lines = rawLines
-    .map(({ project, amount, note }) => ({ project, amount: amount ?? 0, note }))
+    .map(({ project, amount, note, due }) => ({ project, amount: amount ?? 0, note, ...(due != null ? { due } : {}) }))
     .filter((line) => line.amount > 0)
     .sort((a, b) => b.amount - a.amount);
 
@@ -209,21 +212,20 @@ export function computeFinancialSummary(
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
 
-  // Website: money remaining on jobs still being worked on (a paid deposit
-  // comes off the budget). Sales System: what's still to come to hit the
-  // projection — unpaid onboarding + calls still owed under the guarantee.
+  // Website: deals not signed yet (no deposit paid), at their full price.
+  // Once the deposit is paid the rest of the job is owed, so it moves to
+  // Outstanding. Sales System: what's still to come to hit the projection —
+  // unpaid onboarding + calls still owed under the guarantee.
   const pipelineValue = toBreakdown([
     ...projects
       .filter(
         (p) =>
           isOpenWebsite(p) &&
           p.invoice_paid_at == null &&
+          p.deposit_paid_at == null &&
           stageIndex(p.stage) < PROJECT_COMPLETE_INDEX,
       )
-      .map((p) => ({
-        project: p,
-        amount: (p.budget_amount ?? 0) - (p.deposit_amount ?? 0),
-      })),
+      .map((p) => ({ project: p, amount: p.budget_amount ?? 0 })),
     ...projects
       .filter(isLiveSalesClient)
       .map((p) => ({
@@ -232,7 +234,9 @@ export function computeFinancialSummary(
       })),
   ]);
 
-  // Website: finished work with no invoice payment recorded yet.
+  // Website: the balance on every signed job (deposit paid) not paid in full.
+  // Finished jobs have had the final invoice sent: due now. Jobs still being
+  // built: owed, but not invoiced yet (due: false).
   // Sales System: calls held (and retainers) not marked paid yet.
   const outstanding = toBreakdown([
     ...projects
@@ -240,17 +244,19 @@ export function computeFinancialSummary(
         (p) =>
           isOpenWebsite(p) &&
           p.invoice_paid_at == null &&
-          stageIndex(p.stage) >= PROJECT_COMPLETE_INDEX,
+          (p.deposit_paid_at != null || stageIndex(p.stage) >= PROJECT_COMPLETE_INDEX),
       )
       .map((p) => ({
         project: p,
         amount: (p.budget_amount ?? 0) - (p.deposit_amount ?? 0),
+        due: stageIndex(p.stage) >= PROJECT_COMPLETE_INDEX,
       })),
     ...projects
       .filter((p) => !isWebsite(p))
       .map((p) => ({
         project: p,
         amount: getPilotStatus(p, months).unpaidAmount,
+        due: true,
       })),
     // Yearly maintenance that's come due with no payment recorded.
     ...projects
@@ -260,7 +266,7 @@ export function computeFinancialSummary(
           billingOf(p) === "yearly" &&
           yearlyStatus(p, payments, now).overdue,
       )
-      .map((p) => ({ project: p, amount: p.maintenance_fee, note: "Yearly maintenance renewal overdue" })),
+      .map((p) => ({ project: p, amount: p.maintenance_fee, note: "Yearly maintenance renewal overdue", due: true })),
     // Monthly maintenance months with no payment recorded.
     ...projects
       .filter((p) => hasActiveMaintenance(p) && billingOf(p) === "monthly")
@@ -269,6 +275,7 @@ export function computeFinancialSummary(
           project: p,
           amount: (p.maintenance_fee ?? 0) / 12,
           note: `Monthly maintenance not paid: ${m}`,
+          due: true,
         })),
       ),
   ]);

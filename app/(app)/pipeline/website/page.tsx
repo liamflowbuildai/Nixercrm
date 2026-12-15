@@ -4,7 +4,7 @@ import { Figure, FigureRow, Panel } from "@/components/dashboard/Figure";
 import { loadCrmData } from "@/lib/data";
 import { byClient, computeFinancialSummary, revenueItemsForMonth } from "@/lib/finance";
 import { RevenueBreakdown } from "@/components/dashboard/RevenueBreakdown";
-import { mrrItems, outstandingItems, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
+import { mrrItems, outstandingItems, outstandingSub, pipelineItems, revenueItemsInYear, yearlyItems } from "@/lib/breakdowns";
 import { formatCurrency } from "@/lib/format";
 import { WEBSITE_STAGES } from "@/lib/stages";
 
@@ -25,13 +25,13 @@ export default async function WebsitePipelinePage() {
         <Figure
           label="Pipeline value"
           value={formatCurrency(fin.pipelineValue.total)}
-          sub="Remaining on jobs in progress"
+          sub="Deals not signed yet (no deposit paid)"
           extra={<RevenueBreakdown items={pipelineItems(fin.pipelineValue.lines, months)} />}
         />
         <Figure
           label="Outstanding"
           value={formatCurrency(fin.outstanding.total)}
-          sub="Finished or renewal due, not paid yet"
+          sub={outstandingSub(fin.outstanding.lines)}
           extra={<RevenueBreakdown items={outstandingItems(fin.outstanding.lines, months, maintenancePayments)} />}
         />
         <Figure
