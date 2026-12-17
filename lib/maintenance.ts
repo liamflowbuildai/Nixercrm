@@ -95,15 +95,18 @@ export function isMonthlyPayment(pay: MaintenancePayment): boolean {
 const monthName = (key: string) =>
   new Date(`${key}-01T00:00:00`).toLocaleString("en-IE", { month: "short", year: "numeric" });
 
-// The day a monthly payment counts on: the middle of the month it pays for
-// (covers_until less ~half a month). A payment on 27 Oct for 27 Oct – 27 Nov
-// counts in November; one for 2 Dec – 2 Jan counts in December. Revenue and
-// MRR follow the month the client is paying for, not the day the money landed.
+// The day a monthly payment counts on: the day it was paid, except that a
+// payment in the last 7 days of a month is paying in advance for the next
+// month and counts on the 1st of that month. So Smith's 27 Oct payment counts
+// in November, while a new subscription started on 17 Dec counts in December.
 export function servicedDate(pay: MaintenancePayment): string {
-  if (!pay.covers_until) return pay.paid_at.slice(0, 10);
-  const d = parseDate(pay.covers_until);
-  d.setDate(d.getDate() - 15);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const d = parseDate(pay.paid_at);
+  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  if (pay.covers_until && d.getDate() > daysInMonth - 7) {
+    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`;
+  }
+  return pay.paid_at.slice(0, 10);
 }
 
 // The month a monthly payment is for.
